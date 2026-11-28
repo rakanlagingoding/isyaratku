@@ -57,7 +57,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] F13: `emotion.ts` (`toEmotion` + `FaceTracker` ringkasan kalimat) + 10 unit test blendshapes sintetis; FaceLandmarker di worker tangan tiap 3 frame (tanpa `face.ts` terpisah, DECISIONS #36); tahap Ekspresi menampilkan emosi live (2026-11-27). Belum diuji di HP: FPS ≥ 15 tangan + wajah, deteksi ≤ 0,5 dtk. Kalibrasi wajah netral → F11
 - [x] Emosi ke translator Mode A: R9 (alis naik → `?`) lewat `takeSentence(face)`; emosi kalimat → nada suara `speak` (2026-11-27)
 - [x] Emosi + isQuestion di prompt Mode B (2026-11-27; `buildGeminiRequest` di `src/lib/translator/llm.ts`)
-- [x] F6: `api/tts.ts` suara AI: **Gemini TTS** (key Mode B) atau Azure, prosody/gaya per emosi, fallback Web Speech (offline, gagal, timeout 3 dtk, `play()` ditolak; 503 = lewati sesi itu) (2026-11-27/28, DECISIONS #41–#42). Belum diuji dengan key asli / di HP; kuota gratis Gemini TTS belum dicek
+- [x] F6: `api/tts.ts` suara AI: **Gemini TTS** (key Mode B) atau Azure, prosody/gaya per emosi, fallback Web Speech (offline, gagal, timeout 3 dtk, `play()` ditolak; 503 = lewati sesi itu) (2026-11-27/28, DECISIONS #41–#42). Uji key asli 2026-11-28: Gemini TTS jalan (WAV, Kore/Charon) tapi **~5 dtk per kalimat** → timeout dinaikkan ke 8/9 dtk (DECISIONS #43). Belum diuji di HP; kuota gratis belum dicek
 - [x] F7: `StageBar` 4 tahap + layout Terjemah (2026-11-26; tahap aktif: warna + ● + `aria-current`, ketuk = detail; Ekspresi belum aktif sampai F13; dicek 360 px)
 - [ ] F7: `EmotionBadge`, `TranslationText` (garis bawah kata tambahan)
 - [x] F11 sebagian: pilihan suara Perempuan/Laki-laki (`settingsStore.voice`) di Pengaturan (2026-11-28)

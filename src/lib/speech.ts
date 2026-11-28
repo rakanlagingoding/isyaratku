@@ -1,6 +1,6 @@
 // Text-to-speech (PRD F6). Pure TypeScript, no React.
 // Primary: Azure neural voice through /api/tts (server holds the key). Fallback: Web Speech, used
-// when offline, when /api/tts fails or is not configured, or after a 3 s timeout.
+// when offline, when /api/tts fails or is not configured, or after AI_VOICE_TIMEOUT_MS.
 
 import prosody from '../data/prosody.json';
 import type { Emotion, VoiceGender } from '../types';
@@ -32,7 +32,8 @@ export type SpeakOptions = {
   onEnd?: () => void;
 };
 
-export const AZURE_TIMEOUT_MS = 3000; // PRD F6
+// Longer than the server's default TTS_TIMEOUT_MS (8 s): Gemini TTS measured ~5 s per sentence (DECISIONS #43).
+export const AI_VOICE_TIMEOUT_MS = 9000;
 
 // 1-sample silent WAV, played from a tap to unlock the audio element on iOS.
 const SILENT_WAV =
@@ -100,7 +101,7 @@ async function speakAzure(text: string, emotion: Emotion, opts: SpeakOptions, en
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, AZURE_TIMEOUT_MS);
+  }, AI_VOICE_TIMEOUT_MS);
   try {
     const res = await fetchImpl('/api/tts', {
       method: 'POST',

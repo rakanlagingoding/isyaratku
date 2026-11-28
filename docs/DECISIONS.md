@@ -333,3 +333,11 @@ charge" (RPM/RPD dicek di AI Studio).
 - **Ditolak: tebak gender dari wajah.** Risiko salah tebak (mempermalukan pengguna di depan lawan bicara), butuh model
   + dependency baru dan beban FPS, dan di luar PRD (F11 sudah meminta pilihan manual Gadis/Ardi).
 - **Belum:** Web Speech tidak memilih suara pria/wanita (API browser tidak memberi label gender).
+
+### #43 — 2026-11-28 — Batas tunggu suara AI 8 dtk (server) / 9 dtk (klien)
+**Alasan:** uji dengan key asli: Gemini TTS butuh 4,6–5,7 dtk per kalimat pendek (`gemini-3.8-flash-tts` dan
+`-flash-lite-tts` hampir sama). Dengan batas 3 dtk (PRD F6) suara AI tidak pernah sempat terdengar. Server memakai
+`TTS_TIMEOUT_MS` (default 8000), klien `AI_VOICE_TIMEOUT_MS` = 9000 (lebih lama dari server, pola sama dengan Mode B).
+**Konsekuensi:** latensi isyarat → suara (target PRD ≤ 2 dtk) tidak tercapai dengan suara AI; Web Speech tetap
+seketika. Usulan: pilihan provider "Suara AI / Suara HP" di Pengaturan (PRD F11) agar pengguna bisa memilih cepat vs
+bagus.

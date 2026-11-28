@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AI_VOICE_TIMEOUT_MS,
   isSpeechSupported,
   pickVoice,
   prosodyFor,
@@ -189,7 +190,7 @@ describe('speak with Azure', () => {
     expect(spoken[0]?.pitch).toBeCloseTo(0.92);
   });
 
-  it('falls back to Web Speech after the 3 s timeout', async () => {
+  it('falls back to Web Speech after the AI voice timeout', async () => {
     vi.useFakeTimers();
     try {
       // Like a real fetch: never answers, rejects when its signal aborts.
@@ -199,7 +200,7 @@ describe('speak with Azure', () => {
         );
       const { env, spoken } = azureEnv(hanging as unknown as () => Promise<Response>);
       speak('Halo', {}, env);
-      await vi.advanceTimersByTimeAsync(2999);
+      await vi.advanceTimersByTimeAsync(AI_VOICE_TIMEOUT_MS - 1);
       expect(spoken).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1);
       expect(spoken[0]?.text).toBe('Halo');

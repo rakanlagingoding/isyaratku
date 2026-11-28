@@ -26,7 +26,8 @@ const EMOTIONS = Object.keys(prosody.emotions) as Emotion[];
 const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
 const DEFAULT_REGION = 'southeastasia';
-const PROVIDER_TIMEOUT_MS = 3000; // PRD F6: the client gives up shortly after anyway
+// Gemini TTS measured ~5 s per sentence (DECISIONS #43); the client waits 9 s before Web Speech.
+const DEFAULT_TIMEOUT_MS = 8000;
 const RATE_LIMIT = 30; // requests per IP per window (PRD §10)
 const RATE_WINDOW_MS = 60_000;
 
@@ -101,7 +102,7 @@ async function callGeminiTts(
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify(buildGeminiTtsRequest(input, env.TTS_MODEL || DEFAULT_TTS_MODEL)),
-    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    signal: AbortSignal.timeout(Number(env.TTS_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Gemini TTS HTTP ${res.status}`);
   return { body: parseGeminiTtsResponse(await res.json()), type: 'audio/wav' };
@@ -148,7 +149,7 @@ async function callAzureTts(
         'User-Agent': 'isyaratku',
       },
       body: buildSsml(input.text, input.emotion, prosody.azureVoices[input.voice]),
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(Number(env.TTS_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS),
     },
   );
   if (!res.ok) throw new Error(`Azure HTTP ${res.status}`);
