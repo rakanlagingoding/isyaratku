@@ -341,3 +341,15 @@ charge" (RPM/RPD dicek di AI Studio).
 **Konsekuensi:** latensi isyarat → suara (target PRD ≤ 2 dtk) tidak tercapai dengan suara AI; Web Speech tetap
 seketika. Usulan: pilihan provider "Suara AI / Suara HP" di Pengaturan (PRD F11) agar pengguna bisa memilih cepat vs
 bagus.
+
+### #44 — 2026-11-28 — Suara utama = suara HP (Web Speech) dengan pemilihan suara terbaik; suara AI opsional
+**Alasan:** uji key asli: Gemini TTS free tier hanya **10 request/hari** (HTTP 429 "limit: 10 requests per day on
+Free Tier") dan ~5 dtk per kalimat (#43); target PRD isyarat → suara ≤ 2 dtk. Web Speech langsung (0 dtk) dan
+offline. Kualitasnya bergantung pada suara yang dipilih, jadi `pickVoice` kini memberi skor: jenis suara cocok +4,
+kata kualitas ("Natural", "Online", ...) +2, suara network +1, `id-ID` persis +1. Kata kunci ada di `prosody.json`
+`webSpeechVoices` agar bisa ditambah tanpa ubah kode. Di Edge ini memilih suara neural Microsoft gratis
+"Gadis/Ardi Online (Natural)".
+- **Pengaturan:** sumber suara `settingsStore.speechProvider` = `webspeech` (default) | `ai` (`/api/tts`, Gemini atau
+  Azure, tetap fallback ke suara HP). Halaman Pengaturan menampilkan nama suara HP yang terpilih.
+- **Ditolak:** Google Cloud WaveNet (butuh billing/kartu), Piper di browser (dependency + unduh ±60 MB, satu suara),
+  hapus Web Speech (pengguna Tuli bisa kehilangan suara saat offline/kuota habis).

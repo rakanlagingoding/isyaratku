@@ -8,6 +8,23 @@
     "perempuan": "Kore",
     "laki-laki": "Charon"
   },
+  "webSpeechVoices": {
+    "_note": "Kata kunci nama suara Web Speech (tidak peka huruf besar). Tambah setelah melihat 'Suara HP terpilih' di Pengaturan.",
+    "quality": [
+      "Natural",
+      "Neural",
+      "Online",
+      "Premium",
+      "Enhanced"
+    ],
+    "perempuan": [
+      "Gadis",
+      "Damayanti"
+    ],
+    "laki-laki": [
+      "Ardi"
+    ]
+  },
   "emotions": {
     "netral": {
       "pitchPct": 0,

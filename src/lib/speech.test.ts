@@ -59,6 +59,26 @@ describe('pickVoice', () => {
     expect(pickVoice([{ lang: 'en-US', name: 'en' }, loose])).toBe(loose);
   });
 
+  it('prefers a natural/online voice over a plain one', () => {
+    const plain = { lang: 'id-ID', name: 'Google Bahasa Indonesia' };
+    const natural = { lang: 'id-ID', name: 'Microsoft Gadis Online (Natural) - Indonesian' };
+    expect(pickVoice([plain, natural])).toBe(natural);
+    const network = { lang: 'id-ID', name: 'id-id-x-idd-network', localService: false };
+    const local = { lang: 'id-ID', name: 'id-id-x-idd-local', localService: true };
+    expect(pickVoice([local, network])).toBe(network);
+  });
+
+  it('matches the chosen gender by voice name', () => {
+    const gadis = { lang: 'id-ID', name: 'Microsoft Gadis Online (Natural)' };
+    const ardi = { lang: 'id-ID', name: 'Microsoft Ardi Online (Natural)' };
+    const damayanti = { lang: 'id-ID', name: 'Damayanti' };
+    expect(pickVoice([gadis, ardi], 'laki-laki')).toBe(ardi);
+    expect(pickVoice([ardi, gadis], 'perempuan')).toBe(gadis);
+    expect(pickVoice([ardi, damayanti], 'perempuan')).toBe(damayanti);
+    // No voice of that gender: still the best-quality voice.
+    expect(pickVoice([damayanti, gadis], 'laki-laki')).toBe(gadis);
+  });
+
   it('returns null when no Indonesian voice exists', () => {
     expect(pickVoice([{ lang: 'en-US', name: 'en' }])).toBeNull();
   });
@@ -77,6 +97,14 @@ describe('speak', () => {
     const { env, spoken } = fakeEnv([]);
     expect(speak('Rakan', {}, env)).toBe(true);
     expect(spoken[0]?.voice).toBeNull();
+  });
+
+  it('uses the voice gender for Web Speech too', () => {
+    const gadis = { lang: 'id-ID', name: 'Microsoft Gadis Online (Natural)' };
+    const ardi = { lang: 'id-ID', name: 'Microsoft Ardi Online (Natural)' };
+    const { env, spoken } = fakeEnv([gadis, ardi]);
+    speak('Halo', { voice: 'laki-laki' }, env);
+    expect(spoken[0]?.voice).toBe(ardi);
   });
 
   it('applies the emotion prosody', () => {

@@ -1,3 +1,5 @@
+import { useEffect, useReducer } from 'react';
+import { onVoicesChanged, webSpeechVoiceName } from '../lib/speech';
 import { useSettingsStore } from '../store/settingsStore';
 
 // F11. Minimal controls wired to settingsStore; the full layout is Gilang's task (docs/panduan/gilang.md).
@@ -8,6 +10,12 @@ export default function SettingsPage() {
   const setTranslator = useSettingsStore((s) => s.setTranslator);
   const voice = useSettingsStore((s) => s.voice);
   const setVoice = useSettingsStore((s) => s.setVoice);
+  const speechProvider = useSettingsStore((s) => s.speechProvider);
+  const setSpeechProvider = useSettingsStore((s) => s.setSpeechProvider);
+  // Voices load asynchronously in some browsers: re-render when the list arrives.
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => onVoicesChanged(rerender), []);
+  const phoneVoice = webSpeechVoiceName(voice);
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4 p-4">
@@ -61,8 +69,27 @@ export default function SettingsPage() {
             {label}
           </label>
         ))}
+        {(
+          [
+            ['webspeech', 'Suara HP — langsung, bisa offline'],
+            ['ai', 'Suara AI — lebih natural, ±5 detik, maks 10 kalimat/hari'],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex min-h-12 items-center gap-3 text-base text-slate-200">
+            <input
+              type="radio"
+              name="speechProvider"
+              value={value}
+              checked={speechProvider === value}
+              onChange={() => setSpeechProvider(value)}
+              className="h-5 w-5 accent-sky-500"
+            />
+            {label}
+          </label>
+        ))}
         <span className="text-sm text-slate-400">
-          Suara AI butuh internet; tanpa internet dipakai suara bawaan HP.
+          Suara HP terpilih: {phoneVoice ?? 'tidak ada suara bahasa Indonesia di perangkat ini'}.
+          Suara AI jatuh ke suara HP jika offline atau kuota habis.
         </span>
       </fieldset>
 

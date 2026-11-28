@@ -1,19 +1,22 @@
 // Text-to-speech (PRD F6). Pure TypeScript, no React.
-// Primary: Azure neural voice through /api/tts (server holds the key). Fallback: Web Speech, used
-// when offline, when /api/tts fails or is not configured, or after AI_VOICE_TIMEOUT_MS.
+// Two sources, chosen in Settings (DECISIONS #44):
+// - 'webspeech' (default): the phone's own voices, instant and offline; the best Indonesian voice is
+//   picked by name (e.g. Edge's free "Microsoft Gadis Online (Natural)").
+// - 'ai': /api/tts (Gemini or Azure; the server holds the key). Falls back to Web Speech when offline,
+//   when /api/tts fails or is not configured, or after AI_VOICE_TIMEOUT_MS.
 
 import prosody from '../data/prosody.json';
 import type { Emotion, VoiceGender } from '../types';
 
-type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'>;
+type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'> & { localService?: boolean };
 type AudioLike = Pick<HTMLAudioElement, 'src' | 'play' | 'pause' | 'onended' | 'onerror'>;
 
-export type SpeechProvider = 'azure' | 'webspeech';
+export type SpeechProvider = 'ai' | 'webspeech';
 
 export type SpeechEnv = {
   synth?: Pick<SpeechSynthesis, 'speak' | 'cancel' | 'getVoices'>;
   Utterance?: typeof SpeechSynthesisUtterance;
-  /** Azure path; all of fetchImpl, audio, objectUrl and state are needed for it. */
+  /** AI voice path; all of fetchImpl, audio, objectUrl and state are needed for it. */
   fetchImpl?: typeof fetch;
   /** One shared element, so the iOS unlock done in a tap carries over to later sentences. */
   audio?: AudioLike;
@@ -24,9 +27,9 @@ export type SpeechEnv = {
 
 export type SpeakOptions = {
   emotion?: Emotion;
-  /** Default 'azure' (falls back to Web Speech by itself). */
+  /** Default 'ai' (falls back to Web Speech by itself); the app passes the Settings choice. */
   provider?: SpeechProvider;
-  /** Voice gender from Settings; the server maps it to a provider voice. Web Speech ignores it. */
+  /** Voice gender from Settings: mapped by the server (AI) or matched by voice name (Web Speech). */
   voice?: VoiceGender;
   /** Called when the speech finishes or fails (drives the "Suara" stage). Not called when stopped. */
   onEnd?: () => void;
@@ -67,13 +70,42 @@ export function prosodyFor(emotion: Emotion): { pitch: number; rate: number } {
   return { pitch: 1 + p.pitchPct / 100, rate: 1 + p.ratePct / 100 };
 }
 
-/** Exact id-ID voice first, then any Indonesian voice (some phones report `id_ID`). */
-export function pickVoice<V extends VoiceLike>(voices: ReadonlyArray<V>): V | null {
-  return (
-    voices.find((v) => v.lang === 'id-ID') ??
-    voices.find((v) => v.lang.toLowerCase().startsWith('id')) ??
-    null
-  );
+const nameHas = (name: string, words: readonly string[]) =>
+  words.some((w) => name.toLowerCase().includes(w.toLowerCase()));
+
+/**
+ * Best Indonesian voice (some phones report `id_ID`): matching gender +4, a quality word such as
+ * "Natural" +2, a network voice +1 (more natural on Android), exact `id-ID` +1. Ties keep list order.
+ */
+export function pickVoice<V extends VoiceLike>(
+  voices: ReadonlyArray<V>,
+  gender?: VoiceGender,
+): V | null {
+  const { quality, ...byGender } = prosody.webSpeechVoices;
+  let best: V | null = null;
+  let bestScore = -1;
+  for (const v of voices) {
+    if (!v.lang.toLowerCase().startsWith('id')) continue;
+    const score =
+      (gender && nameHas(v.name, byGender[gender]) ? 4 : 0) +
+      (nameHas(v.name, quality) ? 2 : 0) +
+      (v.localService === false ? 1 : 0) +
+      (v.lang === 'id-ID' ? 1 : 0);
+    if (score > bestScore) [best, bestScore] = [v, score];
+  }
+  return best;
+}
+
+/** Name of the voice Web Speech would use now (shown in Settings), or null. */
+export function webSpeechVoiceName(gender?: VoiceGender, env: SpeechEnv = browserEnv()) {
+  return env.synth ? (pickVoice(env.synth.getVoices(), gender)?.name ?? null) : null;
+}
+
+/** Voices load asynchronously in some browsers; returns an unsubscribe function. */
+export function onVoicesChanged(cb: () => void): () => void {
+  const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis;
+  synth?.addEventListener('voiceschanged', cb);
+  return () => synth?.removeEventListener('voiceschanged', cb);
 }
 
 function speakWebSpeech(text: string, emotion: Emotion, opts: SpeakOptions, env: SpeechEnv) {
@@ -85,7 +117,7 @@ function speakWebSpeech(text: string, emotion: Emotion, opts: SpeakOptions, env:
   utterance.pitch = pitch;
   utterance.rate = rate;
   // Voices load asynchronously on some browsers; pick at speak time and fall back to the default voice.
-  const voice = pickVoice(synth.getVoices());
+  const voice = pickVoice(synth.getVoices(), opts.voice);
   if (voice) utterance.voice = voice;
   if (opts.onEnd) utterance.onend = utterance.onerror = opts.onEnd;
   synth.speak(utterance);
