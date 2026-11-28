@@ -56,11 +56,11 @@ const pwa = VitePWA({
 
 /**
  * Serve api/translate.ts and api/tts.ts inside `vite dev` and `vite preview` (Vite does not run the
- * api/ folder; DECISIONS #18, #40). Reads only LLM_* and AZURE_* variables from .env; they never
+ * api/ folder; DECISIONS #18, #40). Reads only LLM_*, AZURE_* and TTS_* variables from .env; they never
  * reach the client bundle, which only sees VITE_* variables.
  */
 function apiPlugin(mode: string): Plugin {
-  const env = loadEnv(mode, process.cwd(), ['LLM_', 'AZURE_']);
+  const env = loadEnv(mode, process.cwd(), ['LLM_', 'AZURE_', 'TTS_']);
   const routes: Record<string, (request: Request) => Promise<Response>> = {
     '/api/translate': createTranslateHandler({ env }),
     '/api/tts': createTtsHandler({ env }),

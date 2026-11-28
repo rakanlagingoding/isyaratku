@@ -169,6 +169,18 @@ describe('speak with Azure', () => {
     expect(objectUrl.revoke).toHaveBeenCalledWith('blob:1');
   });
 
+  it('sends the voice gender from Settings', async () => {
+    const { env, fetchSpy } = azureEnv(mp3);
+    speak('Halo', { voice: 'laki-laki' }, env);
+    await flush();
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      text: 'Halo',
+      emotion: 'netral',
+      voice: 'laki-laki',
+    });
+  });
+
   it('falls back to Web Speech when /api/tts fails', async () => {
     const { env, spoken } = azureEnv(() => Promise.resolve(new Response('x', { status: 502 })));
     speak('Halo', { emotion: 'sedih' }, env);

@@ -316,3 +316,20 @@ terpicu) dan suara bernada netral. Kode F13 (`emotion.ts` + tes, worker, store) 
 - **Dev:** plugin di `vite.config.ts` kini memasang `/api/translate` dan `/api/tts`, membaca `LLM_*` dan `AZURE_*`, dan
   menulis body sebagai biner (sebelumnya `.text()`, yang merusak MP3).
 - **Belum:** pilihan suara/provider di Pengaturan (F11), cache audio.
+
+### #42 — 2026-11-28 — Suara AI utama: Gemini TTS; suara pria/wanita dipilih di Pengaturan
+**Alasan:** akun Azure tidak bisa dibuat (AADSTS50020: akun pribadi tanpa langganan Azure). Gemini TTS memakai
+`LLM_API_KEY` yang sudah dipakai Mode B, jadi tidak ada akun/key baru. Bahasa Indonesia didukung; free tier "Free of
+charge" (RPM/RPD dicek di AI Studio).
+- **Provider di `/api/tts`:** `LLM_API_KEY` ada → Gemini (`POST {LLM_BASE_URL}/interactions`, model `TTS_MODEL`,
+  default `gemini-3.8-flash-tts`, jawaban WAV 24 kHz utuh). Hanya `AZURE_SPEECH_KEY` → Azure (#41). Keduanya kosong →
+  503 → klien pakai Web Speech.
+- **Emosi:** Gemini memakai teks gaya (`prosody.json` `emotions.*.style`) sebagai anotasi `speech_metadata`, bukan
+  awalan "Say cheerfully:" (model 3.x bisa ikut membacanya). Azure tetap memakai pitch/rate persen.
+- **Suara:** klien mengirim jenis suara `perempuan | laki-laki` (Pengaturan, `settingsStore.voice`); server memetakan
+  ke `geminiVoices` (Kore/Charon) atau `azureVoices` (Gadis/Ardi). Nama suara provider tidak diterima dari klien.
+  Kore/Charon dipilih dari pengetahuan umum (tabel resmi tidak memberi label gender); ganti di `prosody.json` jika
+  hasil dengar tidak cocok.
+- **Ditolak: tebak gender dari wajah.** Risiko salah tebak (mempermalukan pengguna di depan lawan bicara), butuh model
+  + dependency baru dan beban FPS, dan di luar PRD (F11 sudah meminta pilihan manual Gadis/Ardi).
+- **Belum:** Web Speech tidak memilih suara pria/wanita (API browser tidak memberi label gender).

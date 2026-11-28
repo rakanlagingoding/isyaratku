@@ -3,7 +3,7 @@
 // when offline, when /api/tts fails or is not configured, or after a 3 s timeout.
 
 import prosody from '../data/prosody.json';
-import type { Emotion } from '../types';
+import type { Emotion, VoiceGender } from '../types';
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'>;
 type AudioLike = Pick<HTMLAudioElement, 'src' | 'play' | 'pause' | 'onended' | 'onerror'>;
@@ -26,8 +26,8 @@ export type SpeakOptions = {
   emotion?: Emotion;
   /** Default 'azure' (falls back to Web Speech by itself). */
   provider?: SpeechProvider;
-  /** Azure voice name from prosody.json `azureVoices`; the server default when omitted. */
-  voice?: string;
+  /** Voice gender from Settings; the server maps it to a provider voice. Web Speech ignores it. */
+  voice?: VoiceGender;
   /** Called when the speech finishes or fails (drives the "Suara" stage). Not called when stopped. */
   onEnd?: () => void;
 };

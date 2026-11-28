@@ -6,6 +6,8 @@ export default function SettingsPage() {
   const setDebug = useSettingsStore((s) => s.setDebug);
   const translator = useSettingsStore((s) => s.translator);
   const setTranslator = useSettingsStore((s) => s.setTranslator);
+  const voice = useSettingsStore((s) => s.voice);
+  const setVoice = useSettingsStore((s) => s.setVoice);
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4 p-4">
@@ -34,6 +36,34 @@ export default function SettingsPage() {
             {label}
           </label>
         ))}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2 rounded-xl bg-slate-800 px-4 py-3">
+        <legend className="sr-only">Suara</legend>
+        <span className="text-base font-medium text-white" aria-hidden="true">
+          Suara
+        </span>
+        {(
+          [
+            ['perempuan', 'Perempuan'],
+            ['laki-laki', 'Laki-laki'],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex min-h-12 items-center gap-3 text-base text-slate-200">
+            <input
+              type="radio"
+              name="voice"
+              value={value}
+              checked={voice === value}
+              onChange={() => setVoice(value)}
+              className="h-5 w-5 accent-sky-500"
+            />
+            {label}
+          </label>
+        ))}
+        <span className="text-sm text-slate-400">
+          Suara AI butuh internet; tanpa internet dipakai suara bawaan HP.
+        </span>
       </fieldset>
 
       <label className="flex min-h-12 items-center justify-between gap-4 rounded-xl bg-slate-800 px-4 py-3">
