@@ -1,11 +1,102 @@
-import PlaceholderPage from '../components/PlaceholderPage';
+import { useCallback, useEffect, useState } from 'react';
+import CameraView from '../components/CameraView';
+import CaptionBar from '../components/CaptionBar';
+import ChatHistory from '../components/ChatHistory';
+import MicButton from '../components/MicButton';
+import ModeToggle from '../components/ModeToggle';
+import RunButton from '../components/RunButton';
+import SignOverlay from '../components/SignOverlay';
+import { useSignTranslation } from '../hooks/useSignTranslation';
+import { stopSpeaking } from '../lib/speech';
+import { isListeningSupported, startListening, stopListening, type SttError } from '../lib/stt';
+import { useChatStore } from '../store/chatStore';
+import { useSessionStore } from '../store/sessionStore';
 
+const STT_ERROR_TEXT: Record<SttError, string> = {
+  'not-allowed': 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser.',
+  network: 'Pengenalan suara butuh internet.',
+  failed: 'Pengenalan suara gagal. Coba lagi.',
+};
+
+// F8: two-way conversation. Top: camera + sign result (same pipeline as Terjemah). Middle: chat
+// history. Bottom: the live speech-to-text line and hold-to-talk microphone.
 export default function ConversationPage() {
+  const addMessage = useChatStore((s) => s.add);
+  const onSentence = useCallback((text: string) => addMessage('signer', text), [addMessage]);
+  const sign = useSignTranslation({ onSentence });
+  const { running, mode, wordBuffer, sentence, sentenceGlosses, setMode } = useSessionStore();
+  const messages = useChatStore((s) => s.messages);
+  const clearHistory = useChatStore((s) => s.clear);
+  const [micOk] = useState(() => isListeningSupported());
+  const [listening, setListening] = useState(false);
+  const [partial, setPartial] = useState('');
+  const [sttError, setSttError] = useState<SttError | null>(null);
+
+  useEffect(() => () => stopListening(), []); // never leave the microphone on after leaving
+
+  const startMic = () => {
+    stopSpeaking(); // the phone's own voice must not be picked up by the microphone
+    setSttError(null);
+    setPartial('');
+    const started = startListening(setPartial, (text) => addMessage('speaker', text), {
+      onError: setSttError,
+      onEnd: () => {
+        setListening(false);
+        setPartial('');
+      },
+    });
+    setListening(started);
+  };
+
   return (
-    <PlaceholderPage
-      title="Percakapan"
-      phase={7}
-      description="Isyarat diubah menjadi suara, ucapan lawan bicara diubah menjadi teks besar."
-    />
+    <section className="flex h-full flex-col" aria-label="Percakapan">
+      <h1 className="sr-only">Percakapan</h1>
+      <div className="relative h-[38%] shrink-0">
+        <CameraView onFrame={sign.onFrame} onFace={sign.onFace} />
+        <SignOverlay threshold={sign.threshold} classifyMs={sign.classifyMs} mock={sign.mock} />
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+        <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ChatHistory messages={messages} />
+        </div>
+        <div aria-live="polite" className="min-h-10">
+          {listening && partial && <p className="text-3xl font-bold text-white">{partial}</p>}
+          {sttError && <p className="text-base text-amber-300">{STT_ERROR_TEXT[sttError]}</p>}
+        </div>
+
+        <div className="flex gap-2">
+          <ModeToggle
+            mode={mode}
+            signsReady={sign.signsReady}
+            onChange={setMode}
+            className="flex-[2]"
+          />
+          <RunButton
+            running={running}
+            disabled={!sign.classifier}
+            onClick={sign.toggleRunning}
+            className="flex-[1.5]"
+          />
+        </div>
+        <div className="flex gap-2">
+          <MicButton
+            supported={micOk}
+            listening={listening}
+            onStart={startMic}
+            onStop={() => stopListening()}
+          />
+          <button
+            type="button"
+            onClick={clearHistory}
+            disabled={messages.length === 0}
+            className="min-h-12 rounded-xl bg-slate-700 px-3 text-sm font-semibold text-red-300 active:bg-slate-600 disabled:opacity-50"
+          >
+            Hapus riwayat
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
