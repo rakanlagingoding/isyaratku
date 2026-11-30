@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-11-30 (ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
+**Terakhir diperbarui:** 2026-12-01 (suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -65,11 +65,13 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] F8 Percakapan: isyarat → kalimat bersuara + bubble, mikrofon tahan-untuk-bicara (`stt.ts`, id-ID), riwayat sesi + Hapus riwayat; pipeline isyarat dibagi lewat `useSignTranslation` (2026-11-30, DECISIONS #46). Dicek di 360 px (headless). **Belum diuji di HP:** STT di Chrome Android, izin mikrofon ditolak, offline
 - [x] F11: ambang keyakinan 0,5–0,95 (slider, dipakai segmenter + petunjuk) (2026-11-30). Provider/suara/mode penerjemah sudah ada sebelumnya
 - [x] F11: sakelar Ekspresi wajah + kalibrasi wajah netral 2 dtk (Terjemah › ketuk tahap Ekspresi; hapus di Pengaturan) (2026-11-30, #47). Tidak dibuat: tangan dominan (fitur tidak memakai handedness), mode gelap (aplikasi selalu gelap). **Belum diuji di HP:** label emosi ≤ 0,5 dtk, alis naik → `?`, FPS tangan + wajah
-- [ ] Optimasi ≥ 15 FPS dengan tangan + wajah aktif — sebagian (2026-11-30, DECISIONS #45): laju deteksi 20 fps / 5 fps tanpa tangan, berhenti saat tab tersembunyi, ms klasifikasi di Mode debug. Sisa: ukur di HP (FPS menit ke-1 vs ke-5) dan isi tabel metrik
+- [ ] Optimasi ≥ 15 FPS dengan tangan + wajah aktif — sebagian (2026-11-30, DECISIONS #45): laju deteksi 20 fps / 5 fps tanpa tangan, berhenti saat tab tersembunyi, ms klasifikasi di Mode debug. Mode hemat PRD §10 + alat ukur (2026-11-30, DECISIONS #49): FPS < 12 selama 3 dtk → kamera 480×360, 3 dtk lagi → wajah tiap 5 deteksi; Mode debug menampilkan FPS rata-rata menit 1 vs menit 5 dan latensi isyarat → suara. Sisa: **ukur di HP** dan isi tabel metrik
 - [ ] (Opsional) F9 Belajar
 
 ## Fase 8 — Uji dan laporan (11–17 Jan)
 
+- [x] Daftar periksa uji HP `docs/panduan/uji-hp.md` dan skenario video `docs/panduan/video-demo.md` (2026-12-01)
+- [ ] Isi daftar periksa uji HP, rekam video demo
 - [ ] Uji pengguna 3–5 orang, kuesioner SUS
 - [ ] Rekap metrik PRD bagian 2
 
@@ -80,14 +82,18 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 | Akurasi abjad | ≥ 90% | 93,5% (split uji Kaggle, 93 sampel, 3–4/huruf; peraga bisa sama dengan data latih) | 2026-11-21 |
 | Akurasi kata | ≥ 80% | 92,7% (macro-F1 0,896; uji 1009 sampel WL-BISINDO + Mendeley; BERANGKAT 0,00) | 2026-11-27 |
 | BLEU / chrF Mode A | – | semua 89,83 / 94,46 · mudah 100 / 100 · sulit 45,37 / 72,01 (72 pasangan) | 2026-11-26 |
-| BLEU / chrF Mode B | > Mode A | semua 84,88 / 92,57 · mudah 89,05 / 94,92 · **sulit 69,00 / 83,17** (Gemini `gemini-3.1-flash-lite`, 72 pasangan; 2 pasangan timeout 4 dtk lalu diulang) — B kalah di kalimat mudah (referensi korpus sama persis dengan keluaran aturan), menang jauh di kalimat sulit | 2026-11-30 |
-| FPS di HP | ≥ 15 | – | – |
+| BLEU / chrF Mode B | > Mode A | semua 85,99 / 92,23 · mudah 91,00 / 95,03 · **sulit 66,00 / 81,03** (Gemini `gemini-flash-lite-latest`, 72 pasangan). Secara keseluruhan B **belum** melampaui A: referensi kalimat mudah sama persis dengan keluaran aturan; B menang jauh di kalimat sulit. Angka lama `gemini-3.1-flash-lite`: 84,88 / 92,57 | 2026-12-01 |
+| FPS di HP | ≥ 15 | iPhone 13 (Chrome): menit 1 = 17, menit 5 = 16; deteksi 32 ms GPU, klasifikasi 4 ms (sebelum #51) | 2026-11-30 |
 | Latensi isyarat → suara | ≤ 2 dtk | – | – |
 | Deteksi kalimat tanya dari wajah | ≥ 80% benar | – | – |
 | SUS | ≥ 68 | – | – |
 
 ## Bug dan catatan
 
+- 2026-12-01 (review kode, belum diperbaiki karena deploy ditunda): `api/*.ts` kemungkinan gagal dimuat di Vercel
+  (`"type": "module"`, impor relatif tanpa ekstensi, impor JSON tanpa `with { type: 'json' }`). Cek dengan preview
+  deploy sebelum Fase 8.
+- 2026-11-30 (uji iPhone 13, Chrome, build produksi lewat tunnel): FPS menit 1/5 = 17/16, deteksi 32 ms GPU, klasifikasi 4 ms → deteksi memenuhi target. Mode B sering timeout → fallback Mode A, latensi isyarat → suara rata-rata 8,2 dtk. Diperbaiki: model default `gemini-flash-lite-latest` (DECISIONS #50). Suara laki-laki tidak ada di iPhone (Web Speech id-ID hanya Damayanti). Keluhan berikutnya (kata diputuskan terlalu cepat, titik tangan tertinggal) → mode `pause` + frame 384 px (DECISIONS #51), belum diuji di HP.
 - 2026-11-30 (uji HP, iPhone): lewat `https://192.168.18.171:5173` (sertifikat self-signed) muncul "Model deteksi tangan gagal dimuat"; aset terlayani 200 dari laptop. Lewat Cloudflare tunnel (#30) **jalan**. Kesimpulan: uji iPhone pakai tunnel, bukan IP LAN. Pesan error teknis kini tampil di bawah pesan gagal (`CameraView`) untuk laporan berikutnya.
 - 2026-11-27 (uji HP kedua): masih sangat lag + suara hanya keluar lewat "Ucapkan ulang". Penyebab: GRU di TF.js 621 ms/prediksi di main thread; iOS memblokir suara yang tidak dipicu ketukan. Diperbaiki (DECISIONS #38): runner TypeScript 4,2 ms; `unlockSpeech()` saat Mulai. Perlu uji ulang di HP.
 - 2026-11-27 (uji HP pertama, mode kata): chip lambat + salah kata; garis tangan tertinggal. Diperbaiki (DECISIONS #37): window disampel 15 fps (sebelumnya 31 FPS = setengah isyarat), jeda antar gloss 600 ms, top-3 di Mode debug, penghalusan lebih ringan. Perlu uji ulang di HP, termasuk mode abjad.
