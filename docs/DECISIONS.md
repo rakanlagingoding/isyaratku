@@ -353,3 +353,40 @@ kata kualitas ("Natural", "Online", ...) +2, suara network +1, `id-ID` persis +1
   Azure, tetap fallback ke suara HP). Halaman Pengaturan menampilkan nama suara HP yang terpilih.
 - **Ditolak:** Google Cloud WaveNet (butuh billing/kartu), Piper di browser (dependency + unduh ±60 MB, satu suara),
   hapus Web Speech (pengguna Tuli bisa kehilangan suara saat offline/kuota habis).
+
+### #45 — 2026-11-30 — Laju deteksi dibatasi 20 fps, 5 fps tanpa tangan, berhenti saat tab tersembunyi
+**Masalah:** `CameraView` mengirim frame ke worker setiap kali worker bebas (iPhone 31 FPS), padahal model kata hanya
+memakai 15 fps (#37). Separuh kerja GPU/CPU terbuang → HP panas → throttling termal (lag yang muncul setelah
+beberapa menit). Deteksi juga tetap penuh saat tidak ada tangan, dan kamera tetap menyala saat tab disembunyikan.
+- **Laju:** `src/lib/detectRate.ts` — `DETECT_FPS` 20 (di atas 15 agar jitter rAF tidak membuat window kata kekurangan
+  frame), `IDLE_FPS` 5 setelah `IDLE_AFTER_MS` 1,5 dtk tanpa tangan (lebih lama dari jeda kalimat kata 1 dtk; semua jeda
+  segmenter berbasis waktu, jadi laju lebih rendah tidak mengubah logikanya). Kalibrasi delegate (#12) tidak dibatasi.
+- **Tab tersembunyi:** `visibilitychange` → rAF berhenti dan track video `enabled = false`; worker + model tetap
+  dimuat sehingga kembali ke tab langsung jalan.
+- **Debug:** HUD menampilkan target laju (20/5); di bawah kamera tampil ms klasifikasi rata-rata.
+- **Ditunda:** memperkecil frame sebelum dikirim (`createImageBitmap` `resizeWidth` 320) — baru dicoba jika angka HP
+  setelah perubahan ini masih < 15 FPS (risiko akurasi tangan jauh, dukungan Safari lama).
+- **Ditolak:** `numHands: 1` (abjad BISINDO dua tangan, #16); model tangan lebih kecil (MediaPipe Tasks hanya punya satu).
+- **UI 360 px (bug 2026-11-26):** pilihan Abjad/Kata dan tombol Mulai/Ulang/Hapus digabung jadi satu baris (semua ≥ 48 px).
+  StageBar tetap 4 tahap (CLAUDE.md), tidak diubah.
+
+### #46 — 2026-11-30 — F8 Percakapan, `TranslationText` (addedWords), ambang keyakinan di Pengaturan
+- **Pipeline isyarat dibagi:** logika `TranslatePage` dipindah apa adanya ke `src/hooks/useSignTranslation.ts`
+  (tambahan: `onSentence` untuk riwayat chat, ambang dari Pengaturan, ms klasifikasi untuk debug). Overlay kamera
+  (`SignOverlay`), `ModeToggle`, `RunButton` dipakai Terjemah dan Percakapan, jadi tidak ada markup ganda.
+- **STT di file sendiri** `src/lib/stt.ts`, bukan di `speech.ts` (pohon file PRD menaruh keduanya di `speech.ts`):
+  `speech.ts` sudah ±230 baris TTS. Web Speech `SpeechRecognition` `id-ID`, `interimResults`, `continuous = false`
+  (mode continuous menggandakan hasil di Chrome Android; satu ucapan per tahan cukup). Hasil final dipanggil sekali
+  dari `onend`. Error dipetakan ke 3 pesan (izin ditolak, butuh internet, gagal); `no-speech`/`aborted` diam.
+  Mikrofon berhenti saat tombol dilepas, `pointercancel`/`pointerleave`, dan saat halaman ditinggalkan; suara HP
+  dihentikan saat mikrofon mulai agar tidak ikut terekam. Kode kita tidak mengirim audio; recognizer Chrome sendiri
+  memakai layanan Google (disebut di PRD). Safari/Firefox tanpa API → tombol nonaktif dengan alasan.
+- **Riwayat** `chatStore` (Zustand, tidak di-persist): bertahan saat pindah halaman, hilang saat reload ("selama sesi").
+- **addedWords** (`src/lib/translator/addedWords.ts`, PRD §F5 baris "dihitung di klien"): kata di kalimat yang bukan
+  kata `lexicon.json` dari gloss input (FS: → nama). Urutan berubah bukan tambahan; bentuk kata berubah (mis. LLM
+  "meminum") dihitung tambahan. `sessionStore.sentenceGlosses` menyimpan gloss sumber kalimat terakhir (Mode A dan B).
+  Garis bawah + keterangan kecil hanya muncul jika ada kata tambahan. `translateRuleBased` tidak diubah (#32 tetap).
+- **Ambang keyakinan** `settingsStore.threshold` (default 0,8, dibatasi 0,5–0,95, NaN → default), slider langkah 0,05.
+  Mengubah ambang membuat ulang segmenter; chip yang sudah ada tetap bagian kalimat terbuka.
+- **Tidak dibuat:** tangan dominan (fitur dua tangan tidak memakai handedness, jadi tidak akan berefek), mode gelap
+  (aplikasi selalu gelap), ekspresi on/off + kalibrasi wajah (ditunda #39), `EmotionBadge` (#39).

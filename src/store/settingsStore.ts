@@ -17,7 +17,14 @@ type SettingsState = {
   /** 'webspeech' = phone voice, instant (default); 'ai' = /api/tts, ~5 s, small free quota (DECISIONS #44). */
   speechProvider: SpeechProvider;
   setSpeechProvider: (speechProvider: SpeechProvider) => void;
+  /** Minimum model confidence for a letter/sign to count (PRD F4 default 0.8, F11 range 0.5–0.95). */
+  threshold: number;
+  setThreshold: (threshold: number) => void;
 };
+
+export const THRESHOLD_MIN = 0.5;
+export const THRESHOLD_MAX = 0.95;
+export const THRESHOLD_DEFAULT = 0.8;
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
@@ -30,6 +37,13 @@ export const useSettingsStore = create<SettingsState>()(
       setVoice: (voice) => set({ voice }),
       speechProvider: 'webspeech',
       setSpeechProvider: (speechProvider) => set({ speechProvider }),
+      threshold: THRESHOLD_DEFAULT,
+      setThreshold: (threshold) =>
+        set({
+          threshold: Number.isFinite(threshold)
+            ? Math.min(THRESHOLD_MAX, Math.max(THRESHOLD_MIN, threshold))
+            : THRESHOLD_DEFAULT,
+        }),
     }),
     { name: 'isyaratku-settings', version: 1 },
   ),

@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from 'react';
 import { onVoicesChanged, webSpeechVoiceName } from '../lib/speech';
-import { useSettingsStore } from '../store/settingsStore';
+import { THRESHOLD_MAX, THRESHOLD_MIN, useSettingsStore } from '../store/settingsStore';
 
 // F11. Minimal controls wired to settingsStore; the full layout is Gilang's task (docs/panduan/gilang.md).
 export default function SettingsPage() {
@@ -12,6 +12,8 @@ export default function SettingsPage() {
   const setVoice = useSettingsStore((s) => s.setVoice);
   const speechProvider = useSettingsStore((s) => s.speechProvider);
   const setSpeechProvider = useSettingsStore((s) => s.setSpeechProvider);
+  const threshold = useSettingsStore((s) => s.threshold);
+  const setThreshold = useSettingsStore((s) => s.setThreshold);
   // Voices load asynchronously in some browsers: re-render when the list arrives.
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useEffect(() => onVoicesChanged(rerender), []);
@@ -39,7 +41,7 @@ export default function SettingsPage() {
               value={value}
               checked={translator === value}
               onChange={() => setTranslator(value)}
-              className="h-5 w-5 accent-sky-500"
+              className="h-5 w-5 shrink-0 accent-sky-500"
             />
             {label}
           </label>
@@ -64,7 +66,7 @@ export default function SettingsPage() {
               value={value}
               checked={voice === value}
               onChange={() => setVoice(value)}
-              className="h-5 w-5 accent-sky-500"
+              className="h-5 w-5 shrink-0 accent-sky-500"
             />
             {label}
           </label>
@@ -82,7 +84,7 @@ export default function SettingsPage() {
               value={value}
               checked={speechProvider === value}
               onChange={() => setSpeechProvider(value)}
-              className="h-5 w-5 accent-sky-500"
+              className="h-5 w-5 shrink-0 accent-sky-500"
             />
             {label}
           </label>
@@ -92,6 +94,27 @@ export default function SettingsPage() {
           Suara AI jatuh ke suara HP jika offline atau kuota habis.
         </span>
       </fieldset>
+
+      <div className="flex flex-col gap-2 rounded-xl bg-slate-800 px-4 py-3">
+        <label htmlFor="threshold" className="flex items-center justify-between gap-4">
+          <span className="text-base font-medium text-white">Ambang keyakinan</span>
+          <span className="font-mono text-base text-sky-300">{Math.round(threshold * 100)}%</span>
+        </label>
+        <input
+          id="threshold"
+          type="range"
+          min={THRESHOLD_MIN}
+          max={THRESHOLD_MAX}
+          step={0.05}
+          value={threshold}
+          onChange={(e) => setThreshold(Number(e.target.value))}
+          className="h-12 w-full accent-sky-500"
+        />
+        <span className="text-sm text-slate-400">
+          Lebih rendah: isyarat lebih mudah diterima tapi lebih sering salah. Lebih tinggi: lebih
+          teliti tapi harus ditahan lebih stabil.
+        </span>
+      </div>
 
       <label className="flex min-h-12 items-center justify-between gap-4 rounded-xl bg-slate-800 px-4 py-3">
         <span>
@@ -106,8 +129,6 @@ export default function SettingsPage() {
           onChange={(e) => setDebug(e.target.checked)}
         />
       </label>
-
-      <p className="text-sm text-slate-400">Pengaturan lain ditambahkan di Fase 7.</p>
     </section>
   );
 }
