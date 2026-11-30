@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-11-28 (suara HP jadi utama dengan pemilihan suara terbaik; suara AI opsional, DECISIONS #44)
+**Terakhir diperbarui:** 2026-11-30 (F8 Percakapan, F7 `TranslationText`, F11 ambang keyakinan — DECISIONS #46; laju deteksi 20/5 fps — DECISIONS #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -59,10 +59,13 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] Emosi + isQuestion di prompt Mode B (2026-11-27; `buildGeminiRequest` di `src/lib/translator/llm.ts`)
 - [x] F6: `api/tts.ts` suara AI: **Gemini TTS** (key Mode B) atau Azure, prosody/gaya per emosi, fallback Web Speech (offline, gagal, timeout 3 dtk, `play()` ditolak; 503 = lewati sesi itu) (2026-11-27/28, DECISIONS #41–#42). Uji key asli 2026-11-28: Gemini TTS jalan (WAV, Kore/Charon) tapi **~5 dtk per kalimat** → timeout dinaikkan ke 8/9 dtk (DECISIONS #43). Kuota gratis Gemini TTS = **10 request/hari** → suara utama kini **suara HP** (Web Speech, `pickVoice` memilih suara terbaik + jenis suara), suara AI opsional di Pengaturan (DECISIONS #44). Belum diuji di HP: nama suara terpilih di Chrome/Edge Android
 - [x] F7: `StageBar` 4 tahap + layout Terjemah (2026-11-26; tahap aktif: warna + ● + `aria-current`, ketuk = detail; Ekspresi belum aktif sampai F13; dicek 360 px)
-- [ ] F7: `EmotionBadge`, `TranslationText` (garis bawah kata tambahan)
+- [x] F7: `TranslationText` — kata tambahan penerjemah digaris bawah (`addedWords.ts`, Mode A dan B) (2026-11-30, DECISIONS #46)
+- [ ] F7: `EmotionBadge` — ditunda bersama ekspresi wajah (DECISIONS #39)
 - [x] F11 sebagian: pilihan suara Perempuan/Laki-laki (`settingsStore.voice`) + sumber suara HP/AI (`speechProvider`) + nama suara HP terpilih di Pengaturan (2026-11-28)
-- [ ] F8 Percakapan, F11 Pengaturan sisanya (ambang, provider, ekspresi on/off, kalibrasi wajah netral)
-- [ ] Optimasi ≥ 15 FPS dengan tangan + wajah aktif
+- [x] F8 Percakapan: isyarat → kalimat bersuara + bubble, mikrofon tahan-untuk-bicara (`stt.ts`, id-ID), riwayat sesi + Hapus riwayat; pipeline isyarat dibagi lewat `useSignTranslation` (2026-11-30, DECISIONS #46). Dicek di 360 px (headless). **Belum diuji di HP:** STT di Chrome Android, izin mikrofon ditolak, offline
+- [x] F11: ambang keyakinan 0,5–0,95 (slider, dipakai segmenter + petunjuk) (2026-11-30). Provider/suara/mode penerjemah sudah ada sebelumnya
+- [ ] F11 sisa: ekspresi on/off + kalibrasi wajah netral (ditunda, #39). Tidak dibuat: tangan dominan (fitur tidak memakai handedness), mode gelap (aplikasi selalu gelap)
+- [ ] Optimasi ≥ 15 FPS dengan tangan + wajah aktif — sebagian (2026-11-30, DECISIONS #45): laju deteksi 20 fps / 5 fps tanpa tangan, berhenti saat tab tersembunyi, ms klasifikasi di Mode debug. Sisa: ukur di HP (FPS menit ke-1 vs ke-5) dan isi tabel metrik
 - [ ] (Opsional) F9 Belajar
 
 ## Fase 8 — Uji dan laporan (11–17 Jan)
@@ -75,9 +78,9 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 | Metrik | Target | Hasil | Tanggal |
 | --- | --- | --- | --- |
 | Akurasi abjad | ≥ 90% | 93,5% (split uji Kaggle, 93 sampel, 3–4/huruf; peraga bisa sama dengan data latih) | 2026-11-21 |
-| Akurasi kata | ≥ 80% | – | – |
+| Akurasi kata | ≥ 80% | 92,7% (macro-F1 0,896; uji 1009 sampel WL-BISINDO + Mendeley; BERANGKAT 0,00) | 2026-11-27 |
 | BLEU / chrF Mode A | – | semua 89,83 / 94,46 · mudah 100 / 100 · sulit 45,37 / 72,01 (72 pasangan) | 2026-11-26 |
-| BLEU / chrF Mode B | > Mode A | – | – |
+| BLEU / chrF Mode B | > Mode A | semua 84,88 / 92,57 · mudah 89,05 / 94,92 · **sulit 69,00 / 83,17** (Gemini `gemini-3.1-flash-lite`, 72 pasangan; 2 pasangan timeout 4 dtk lalu diulang) — B kalah di kalimat mudah (referensi korpus sama persis dengan keluaran aturan), menang jauh di kalimat sulit | 2026-11-30 |
 | FPS di HP | ≥ 15 | – | – |
 | Latensi isyarat → suara | ≤ 2 dtk | – | – |
 | Deteksi kalimat tanya dari wajah | ≥ 80% benar | – | – |
@@ -85,10 +88,11 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 
 ## Bug dan catatan
 
+- 2026-11-30 (uji HP, iPhone): lewat `https://192.168.18.171:5173` (sertifikat self-signed) muncul "Model deteksi tangan gagal dimuat"; aset terlayani 200 dari laptop. Lewat Cloudflare tunnel (#30) **jalan**. Kesimpulan: uji iPhone pakai tunnel, bukan IP LAN. Pesan error teknis kini tampil di bawah pesan gagal (`CameraView`) untuk laporan berikutnya.
 - 2026-11-27 (uji HP kedua): masih sangat lag + suara hanya keluar lewat "Ucapkan ulang". Penyebab: GRU di TF.js 621 ms/prediksi di main thread; iOS memblokir suara yang tidak dipicu ketukan. Diperbaiki (DECISIONS #38): runner TypeScript 4,2 ms; `unlockSpeech()` saat Mulai. Perlu uji ulang di HP.
 - 2026-11-27 (uji HP pertama, mode kata): chip lambat + salah kata; garis tangan tertinggal. Diperbaiki (DECISIONS #37): window disampel 15 fps (sebelumnya 31 FPS = setengah isyarat), jeda antar gloss 600 ms, top-3 di Mode debug, penghalusan lebih ringan. Perlu uji ulang di HP, termasuk mode abjad.
 - 2026-11-27 (model kata): BERANGKAT tidak pernah benar di uji (recall 0, 7 dari 10 diprediksi CARI). Di kamera, BERANGKAT kemungkinan besar muncul sebagai CARI. Opsi: cek video WL-BISINDO kedua kata, tambah data, atau gabungkan bobot kelas. Belum diuji di HP.
-- 2026-11-26 (uji HP): halaman Terjemah terasa terlalu penuh setelah StageBar ditambah (StageBar + teks hasil + toggle + 3 tombol + menu bawah). Ditunda pemilik; rapikan saat Fase 7 (mis. gabung toggle/tombol, StageBar lebih ringkas).
+- 2026-11-26 (uji HP): halaman Terjemah terasa terlalu penuh setelah StageBar ditambah (StageBar + teks hasil + toggle + 3 tombol + menu bawah). Ditunda pemilik; rapikan saat Fase 7 (mis. gabung toggle/tombol, StageBar lebih ringkas). **2026-11-30:** toggle + 3 tombol jadi satu baris (DECISIONS #45); StageBar tetap. Perlu dicek di HP 360 px.
 
 - 2026-11-23 (Fase 3): dependency baru `vite-plugin-pwa` (dev); `cloudflared` 2026.11.1 dipasang lewat winget. 105 tes lolos. Belum diverifikasi di HP: suara `id-ID` di HP, install PWA, akurasi eja realtime.
 - 2026-11-22: "Model deteksi tangan gagal dimuat" di HP — penyebab: membuka alamat lama `192.168.1.6` setelah laptop pindah Wi-Fi (IP baru `192.168.100.246`); aset worker tidak terunduh. Bukan bug kode.
