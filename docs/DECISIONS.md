@@ -300,3 +300,56 @@ terpicu) dan suara bernada netral. Kode F13 (`emotion.ts` + tes, worker, store) 
   `endTranslation` menampilkan hasil. Pilihan Mode A/B di Pengaturan (`settingsStore.translator`, default Mode A).
 - **Evaluasi:** `npm run eval` memanggil Gemini untuk 72 pasangan (jeda `LLM_EVAL_DELAY_MS`, coba ulang 3×). Satu
   pasangan gagal → skor Mode B dikosongkan untuk semua subset (A dan B harus dinilai pada kalimat yang sama).
+
+### #41 — 2026-11-27 — Suara Azure lewat `/api/tts` (REST, tanpa SDK)
+- **Server (`api/tts.ts`):** REST `POST https://{region}.tts.speech.microsoft.com/cognitiveservices/v1` dengan SSML,
+  output `audio-24khz-48kbitrate-mono-mp3`. Tanpa SDK Azure, jadi **tanpa dependency baru**. Pitch/rate per emosi dari
+  `prosody.json`. Teks di-escape XML (tidak bisa menyisipkan tag SSML). Input dibatasi: `text` ≤ 300 karakter,
+  `emotion` dari `prosody.json`, `voice` hanya dari `azureVoices` (default `AZURE_TTS_VOICE`). Timeout 3 dtk, rate
+  limit 30/menit per IP (limiter dipindah ke `api/_rateLimit.ts`, dipakai bersama `/api/translate`).
+- **Klien (`speech.ts`):** `speak()` tetap sinkron dan signature-nya sama. Azure dipakai bila online. Web Speech dipakai
+  bila HTTP gagal, timeout 3 dtk, atau `play()` ditolak. **503 (key kosong) → Azure dilewati sampai halaman dimuat
+  ulang**, agar tanpa key tidak ada request sia-sia tiap kalimat. Ucapan yang dibatalkan (kalimat baru / Hapus) tidak
+  memicu fallback dan tidak memanggil `onEnd`.
+- **iOS:** satu elemen `Audio` dipakai bersama. `unlockSpeech()` (dipanggil saat "Mulai") memutar WAV senyap 1 sampel
+  di elemen itu, supaya `play()` dari loop kamera tidak diblokir.
+- **Dev:** plugin di `vite.config.ts` kini memasang `/api/translate` dan `/api/tts`, membaca `LLM_*` dan `AZURE_*`, dan
+  menulis body sebagai biner (sebelumnya `.text()`, yang merusak MP3).
+- **Belum:** pilihan suara/provider di Pengaturan (F11), cache audio.
+
+### #42 — 2026-11-28 — Suara AI utama: Gemini TTS; suara pria/wanita dipilih di Pengaturan
+**Alasan:** akun Azure tidak bisa dibuat (AADSTS50020: akun pribadi tanpa langganan Azure). Gemini TTS memakai
+`LLM_API_KEY` yang sudah dipakai Mode B, jadi tidak ada akun/key baru. Bahasa Indonesia didukung; free tier "Free of
+charge" (RPM/RPD dicek di AI Studio).
+- **Provider di `/api/tts`:** `LLM_API_KEY` ada → Gemini (`POST {LLM_BASE_URL}/interactions`, model `TTS_MODEL`,
+  default `gemini-3.8-flash-tts`, jawaban WAV 24 kHz utuh). Hanya `AZURE_SPEECH_KEY` → Azure (#41). Keduanya kosong →
+  503 → klien pakai Web Speech.
+- **Emosi:** Gemini memakai teks gaya (`prosody.json` `emotions.*.style`) sebagai anotasi `speech_metadata`, bukan
+  awalan "Say cheerfully:" (model 3.x bisa ikut membacanya). Azure tetap memakai pitch/rate persen.
+- **Suara:** klien mengirim jenis suara `perempuan | laki-laki` (Pengaturan, `settingsStore.voice`); server memetakan
+  ke `geminiVoices` (Kore/Charon) atau `azureVoices` (Gadis/Ardi). Nama suara provider tidak diterima dari klien.
+  Kore/Charon dipilih dari pengetahuan umum (tabel resmi tidak memberi label gender); ganti di `prosody.json` jika
+  hasil dengar tidak cocok.
+- **Ditolak: tebak gender dari wajah.** Risiko salah tebak (mempermalukan pengguna di depan lawan bicara), butuh model
+  + dependency baru dan beban FPS, dan di luar PRD (F11 sudah meminta pilihan manual Gadis/Ardi).
+- **Belum:** Web Speech tidak memilih suara pria/wanita (API browser tidak memberi label gender).
+
+### #43 — 2026-11-28 — Batas tunggu suara AI 8 dtk (server) / 9 dtk (klien)
+**Alasan:** uji dengan key asli: Gemini TTS butuh 4,6–5,7 dtk per kalimat pendek (`gemini-3.8-flash-tts` dan
+`-flash-lite-tts` hampir sama). Dengan batas 3 dtk (PRD F6) suara AI tidak pernah sempat terdengar. Server memakai
+`TTS_TIMEOUT_MS` (default 8000), klien `AI_VOICE_TIMEOUT_MS` = 9000 (lebih lama dari server, pola sama dengan Mode B).
+**Konsekuensi:** latensi isyarat → suara (target PRD ≤ 2 dtk) tidak tercapai dengan suara AI; Web Speech tetap
+seketika. Usulan: pilihan provider "Suara AI / Suara HP" di Pengaturan (PRD F11) agar pengguna bisa memilih cepat vs
+bagus.
+
+### #44 — 2026-11-28 — Suara utama = suara HP (Web Speech) dengan pemilihan suara terbaik; suara AI opsional
+**Alasan:** uji key asli: Gemini TTS free tier hanya **10 request/hari** (HTTP 429 "limit: 10 requests per day on
+Free Tier") dan ~5 dtk per kalimat (#43); target PRD isyarat → suara ≤ 2 dtk. Web Speech langsung (0 dtk) dan
+offline. Kualitasnya bergantung pada suara yang dipilih, jadi `pickVoice` kini memberi skor: jenis suara cocok +4,
+kata kualitas ("Natural", "Online", ...) +2, suara network +1, `id-ID` persis +1. Kata kunci ada di `prosody.json`
+`webSpeechVoices` agar bisa ditambah tanpa ubah kode. Di Edge ini memilih suara neural Microsoft gratis
+"Gadis/Ardi Online (Natural)".
+- **Pengaturan:** sumber suara `settingsStore.speechProvider` = `webspeech` (default) | `ai` (`/api/tts`, Gemini atau
+  Azure, tetap fallback ke suara HP). Halaman Pengaturan menampilkan nama suara HP yang terpilih.
+- **Ditolak:** Google Cloud WaveNet (butuh billing/kartu), Piper di browser (dependency + unduh ±60 MB, satu suara),
+  hapus Web Speech (pengguna Tuli bisa kehilangan suara saat offline/kuota habis).

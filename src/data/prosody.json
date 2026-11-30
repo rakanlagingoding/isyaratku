@@ -1,29 +1,55 @@
 {
-  "_note": "Emosi -> nada suara. Azure: nilai persen ke SSML <prosody pitch rate>. Web Speech: pitch = 1 + pitchPct/100, rate = 1 + ratePct/100.",
+  "_note": "Emosi -> nada suara. Azure: nilai persen ke SSML <prosody pitch rate>. Gemini TTS: teks `style` sebagai speech_metadata. Web Speech: pitch = 1 + pitchPct/100, rate = 1 + ratePct/100. Kunci suara (perempuan/laki-laki) sama untuk semua provider.",
   "azureVoices": {
     "perempuan": "id-ID-GadisNeural",
     "laki-laki": "id-ID-ArdiNeural"
   },
+  "geminiVoices": {
+    "perempuan": "Kore",
+    "laki-laki": "Charon"
+  },
+  "webSpeechVoices": {
+    "_note": "Kata kunci nama suara Web Speech (tidak peka huruf besar). Tambah setelah melihat 'Suara HP terpilih' di Pengaturan.",
+    "quality": [
+      "Natural",
+      "Neural",
+      "Online",
+      "Premium",
+      "Enhanced"
+    ],
+    "perempuan": [
+      "Gadis",
+      "Damayanti"
+    ],
+    "laki-laki": [
+      "Ardi"
+    ]
+  },
   "emotions": {
     "netral": {
       "pitchPct": 0,
-      "ratePct": 0
+      "ratePct": 0,
+      "style": ""
     },
     "senang": {
       "pitchPct": 8,
-      "ratePct": 5
+      "ratePct": 5,
+      "style": "cheerful and friendly"
     },
     "sedih": {
       "pitchPct": -8,
-      "ratePct": -12
+      "ratePct": -12,
+      "style": "sad and slow"
     },
     "marah": {
       "pitchPct": 3,
-      "ratePct": 8
+      "ratePct": 8,
+      "style": "firm and annoyed"
     },
     "bertanya": {
       "pitchPct": 4,
-      "ratePct": 0
+      "ratePct": 0,
+      "style": "curious, with a rising question intonation"
     }
   }
 }

@@ -50,7 +50,10 @@ export default function TranslatePage() {
 
   const say = useCallback((text: string, emotion: Emotion) => {
     const { setSpeaking } = useSessionStore.getState();
-    if (speak(text, { emotion, onEnd: () => setSpeaking(false) })) setSpeaking(true);
+    const { voice, speechProvider: provider } = useSettingsStore.getState();
+    if (speak(text, { emotion, voice, provider, onEnd: () => setSpeaking(false) })) {
+      setSpeaking(true);
+    }
   }, []);
 
   useEffect(() => {

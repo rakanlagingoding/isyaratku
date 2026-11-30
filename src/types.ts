@@ -20,6 +20,9 @@ export type TranslatorMode = 'rule' | 'llm';
 
 export type Emotion = 'netral' | 'senang' | 'sedih' | 'marah' | 'bertanya';
 
+/** TTS voice chosen in Settings (PRD F11); each provider maps it to its own voice name. */
+export type VoiceGender = 'perempuan' | 'laki-laki';
+
 export type TranslationResult = {
   glosses: string[];
   sentence: string;
