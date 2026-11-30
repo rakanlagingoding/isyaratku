@@ -11,6 +11,11 @@ import { stopSpeaking } from '../lib/speech';
 import { isListeningSupported, startListening, stopListening, type SttError } from '../lib/stt';
 import { useChatStore } from '../store/chatStore';
 import { useSessionStore } from '../store/sessionStore';
+import { useSettingsStore } from '../store/settingsStore';
+import type { Emotion } from '../types';
+import emotionConfig from '../data/emotion.json';
+
+const EMOTION_LABELS = emotionConfig.labels as Record<Emotion, string>;
 
 const STT_ERROR_TEXT: Record<SttError, string> = {
   'not-allowed': 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser.',
@@ -23,12 +28,14 @@ const STT_ERROR_TEXT: Record<SttError, string> = {
 export default function ConversationPage() {
   const addMessage = useChatStore((s) => s.add);
   const onSentence = useCallback((text: string) => addMessage('signer', text), [addMessage]);
-  const sign = useSignTranslation({ onSentence });
-  const { running, mode, wordBuffer, sentence, sentenceGlosses, setMode } = useSessionStore();
+  const [listening, setListening] = useState(false);
+  const sign = useSignTranslation({ onSentence, muted: listening });
+  const { running, mode, wordBuffer, sentence, sentenceGlosses, emotion, setMode } =
+    useSessionStore();
+  const faceEnabled = useSettingsStore((s) => s.faceEnabled);
   const messages = useChatStore((s) => s.messages);
   const clearHistory = useChatStore((s) => s.clear);
   const [micOk] = useState(() => isListeningSupported());
-  const [listening, setListening] = useState(false);
   const [partial, setPartial] = useState('');
   const [sttError, setSttError] = useState<SttError | null>(null);
 
@@ -36,6 +43,7 @@ export default function ConversationPage() {
 
   const startMic = () => {
     stopSpeaking(); // the phone's own voice must not be picked up by the microphone
+    useSessionStore.getState().setSpeaking(false); // a stopped sentence fires no onEnd
     setSttError(null);
     setPartial('');
     const started = startListening(setPartial, (text) => addMessage('speaker', text), {
@@ -52,8 +60,19 @@ export default function ConversationPage() {
     <section className="flex h-full flex-col" aria-label="Percakapan">
       <h1 className="sr-only">Percakapan</h1>
       <div className="relative h-[38%] shrink-0">
-        <CameraView onFrame={sign.onFrame} onFace={sign.onFace} />
-        <SignOverlay threshold={sign.threshold} classifyMs={sign.classifyMs} mock={sign.mock} />
+        <CameraView
+          onFrame={sign.onFrame}
+          onFace={sign.onFace}
+          face={faceEnabled}
+          faceLabel={emotion ? EMOTION_LABELS[emotion] : ''}
+        />
+        <SignOverlay
+          threshold={sign.threshold}
+          classifyMs={sign.classifyMs}
+          mock={sign.mock}
+          latency={sign.latency}
+          speed={sign.speed}
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">

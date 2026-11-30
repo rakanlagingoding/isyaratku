@@ -89,6 +89,15 @@ describe('api/tts with Gemini (LLM_API_KEY set)', () => {
     expect(body.input[0].content[0].annotations[0].style).toBe('sad and slow');
   });
 
+  it('passes a provider quota error on as 429 so the client can pause the AI voice', async () => {
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve(new Response('quota for gemini-key', { status: 429 })),
+    );
+    const res = await createTtsHandler({ env: geminiEnv, fetchImpl })(post({ text: 'Halo' }));
+    expect(res.status).toBe(429);
+    expect(await res.text()).not.toContain('gemini-key');
+  });
+
   it('uses TTS_MODEL when set', async () => {
     const fetchImpl = vi.fn(() => Promise.resolve(geminiReply()));
     const handle = createTtsHandler({ env: { ...geminiEnv, TTS_MODEL: 'other-tts' }, fetchImpl });
@@ -99,7 +108,7 @@ describe('api/tts with Gemini (LLM_API_KEY set)', () => {
   it('answers 502 when Gemini fails or returns no audio, without leaking the key', async () => {
     const failing = createTtsHandler({
       env: geminiEnv,
-      fetchImpl: () => Promise.resolve(new Response('quota for gemini-key', { status: 429 })),
+      fetchImpl: () => Promise.resolve(new Response('error for gemini-key', { status: 500 })),
     });
     const res = await failing(post({ text: 'Halo' }));
     expect(res.status).toBe(502);

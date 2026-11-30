@@ -271,3 +271,124 @@ describe('WordSegmenter (signs)', () => {
     expect(after.sentences).toEqual([]);
   });
 });
+
+describe('WordSegmenter pause mode (commit when the hands rest)', () => {
+  type Move = [label: string, conf: number, speed: number] | null; // null = no hand
+  const MOVING = 1;
+  const STILL = 0;
+
+  function runPause(steps: Move[]) {
+    let cur: Prediction | null = null;
+    const s = new WordSegmenter(
+      () => {
+        if (!cur) throw new Error('predict called for a frame without a hand');
+        return cur;
+      },
+      { fps: 20, commitOn: 'pause' }, // 1 window frame per 50 ms step
+    );
+    const glosses: string[] = [];
+    const sentences: string[][] = [];
+    s.on('gloss', (g) => glosses.push(g));
+    s.on('sentenceEnd', (g) => sentences.push(g));
+    steps.forEach((step, i) => {
+      const f = new Float32Array(FEATURE_LENGTH);
+      if (step) f[0] = 1;
+      cur = step ? { label: step[0], confidence: step[1] } : null;
+      s.push(f, i * 50, step ? step[2] : 0);
+    });
+    return { glosses, sentences };
+  }
+  const move = (label: string, n: number, conf = 0.9): Move[] =>
+    Array.from({ length: n }, () => [label, conf, MOVING] as Move);
+  const hold = (label: string, n: number, conf = 0.9): Move[] =>
+    Array.from({ length: n }, () => [label, conf, STILL] as Move);
+  const gone = (n: number): Move[] => Array.from({ length: n }, () => null);
+
+  it('waits for the pause: no gloss while the hands keep moving', () => {
+    expect(runPause(move('MAKAN', 60)).glosses).toEqual([]);
+  });
+
+  it('accepts the sign once the hands are still for 350 ms', () => {
+    // 350 ms = 7 steps of 50 ms; the 8th still frame is the first at or past 350 ms.
+    expect(runPause([...move('MAKAN', 40), ...hold('MAKAN', 7)]).glosses).toEqual([]);
+    expect(runPause([...move('MAKAN', 40), ...hold('MAKAN', 8)]).glosses).toEqual(['MAKAN']);
+  });
+
+  it('accepts the sign when the hands drop out of view', () => {
+    const r = runPause([...move('MAKAN', 40), ...gone(25)]);
+    expect(r.glosses).toEqual(['MAKAN']);
+    expect(r.sentences).toEqual([['MAKAN']]);
+  });
+
+  it('gives no gloss when the votes are split', () => {
+    // Votes every 2nd frame from frame 30: AIR 30-36 + 42 = 5, MALAM 38, 40, 44, 46 = 4 -> 56% < 60%.
+    const split = [...move('AIR', 36), ...move('MALAM', 4), ...move('AIR', 2), ...move('MALAM', 4)];
+    expect(runPause([...split, ...gone(8)]).glosses).toEqual([]);
+  });
+
+  it('a one-frame tracking dropout does not end the sign', () => {
+    expect(runPause([...move('MAKAN', 40), ...gone(1), ...move('MAKAN', 6)]).glosses).toEqual([]);
+  });
+
+  it('a single _IDLE prediction mid-movement does not end the sign', () => {
+    const steps = [...move('MAKAN', 40), ...move('_IDLE', 2), ...move('MAKAN', 6)];
+    expect(runPause(steps).glosses).toEqual([]);
+  });
+
+  it('two _IDLE predictions in a row end the sign', () => {
+    expect(runPause([...move('MAKAN', 40), ...move('_IDLE', 4)]).glosses).toEqual(['MAKAN']);
+  });
+
+  it('waits for enough votes when confidence only arrives during the pause', () => {
+    const steps = [...move('MAKAN', 40, 0.5), ...hold('MAKAN', 8, 0.5), ...hold('MAKAN', 8)];
+    expect(runPause(steps).glosses).toEqual(['MAKAN']);
+  });
+
+  it('a low-confidence _IDLE guess mid-movement does not end the sign', () => {
+    const steps = [...move('MAKAN', 40), ...move('_IDLE', 4, 0.4), ...move('MAKAN', 4)];
+    expect(runPause(steps).glosses).toEqual([]);
+  });
+
+  it('counts movement made while the model still says _IDLE at the start of a sign', () => {
+    const r = runPause([
+      ...move('SAYA', 40),
+      ...hold('SAYA', 8),
+      ...move('_IDLE', 14),
+      ...move('MAKAN', 8),
+      ...hold('MAKAN', 8),
+    ]);
+    expect(r.glosses).toEqual(['SAYA', 'MAKAN']);
+  });
+
+  it('ignores predictions below the threshold', () => {
+    expect(runPause([...move('MAKAN', 40, 0.5), ...hold('MAKAN', 10, 0.5)]).glosses).toEqual([]);
+  });
+
+  it('needs new movement before the next sign, so one long hold gives one gloss', () => {
+    const r = runPause([...move('MAKAN', 40), ...hold('MAKAN', 40)]);
+    expect(r.glosses).toEqual(['MAKAN']);
+  });
+
+  it('two signs separated by a short pause become two glosses, the same sign twice too', () => {
+    const r = runPause([
+      ...move('SAYA', 40),
+      ...hold('SAYA', 8),
+      ...move('MAKAN', 20),
+      ...hold('MAKAN', 8),
+      ...move('MAKAN', 20),
+      ...hold('MAKAN', 8),
+    ]);
+    expect(r.glosses).toEqual(['SAYA', 'MAKAN', 'MAKAN']);
+  });
+
+  it('does not vote until the window holds 12 frames of new movement', () => {
+    // After SAYA, only 10 moving frames of MAKAN: the pause decides nothing.
+    const r = runPause([
+      ...move('SAYA', 40),
+      ...hold('SAYA', 8),
+      ...move('MAKAN', 10),
+      ...hold('MAKAN', 8),
+    ]);
+    expect(r.glosses).toEqual(['SAYA']);
+  });
+});

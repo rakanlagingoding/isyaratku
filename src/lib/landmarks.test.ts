@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   HAND_CONNECTIONS,
   HAND_MODEL_PATH,
+  drawFaceBox,
   drawHands,
+  faceBoxOf,
   handCount,
   toHandFrame,
   type LandmarkerOutput,
@@ -103,5 +105,42 @@ describe('drawHands', () => {
     expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 640, 480);
     expect(ctx.arc).toHaveBeenCalledTimes(21);
     expect(ctx.lineTo).toHaveBeenCalledTimes(HAND_CONNECTIONS.length);
+  });
+});
+
+describe('faceBoxOf (F7 face box)', () => {
+  it('is the min/max of the face points, clamped to the frame', () => {
+    const box = faceBoxOf([
+      { x: 0.3, y: 0.2 },
+      { x: 0.6, y: 0.5 },
+      { x: 0.4, y: -0.1 },
+    ]);
+    expect(box?.x).toBeCloseTo(0.3);
+    expect(box?.y).toBe(0);
+    expect(box?.w).toBeCloseTo(0.3);
+    expect(box?.h).toBeCloseTo(0.5);
+  });
+
+  it('is null without points', () => {
+    expect(faceBoxOf([])).toBeNull();
+  });
+});
+
+describe('drawFaceBox', () => {
+  it('draws the box and an unmirrored label above it', () => {
+    const ctx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      strokeRect: vi.fn(),
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      scale: vi.fn(),
+      measureText: vi.fn(() => ({ width: 40 })),
+    } as unknown as CanvasRenderingContext2D;
+    drawFaceBox(ctx, { x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, 'Senang', 640, 480);
+    expect(ctx.strokeRect).toHaveBeenCalledWith(160, 240, 320, 120);
+    expect(ctx.scale).toHaveBeenCalledWith(-1, 1); // canvas is mirrored by CSS; text must not be
+    expect(ctx.fillText).toHaveBeenCalledWith('Senang', expect.any(Number), expect.any(Number));
+    expect(ctx.restore).toHaveBeenCalled();
   });
 });

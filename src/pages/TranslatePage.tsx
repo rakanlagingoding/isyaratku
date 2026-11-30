@@ -12,7 +12,13 @@ import type { Emotion } from '../types';
 import emotionConfig from '../data/emotion.json';
 
 const EMOTION_LABELS = emotionConfig.labels as Record<Emotion, string>;
-const FACE_ENABLED = emotionConfig.enabled;
+
+const CALIBRATION_TEXT = {
+  idle: '',
+  running: 'Tatap kamera dengan wajah biasa…',
+  done: 'Kalibrasi tersimpan.',
+  failed: 'Wajah tidak terlihat. Hadapkan wajah ke kamera, lalu coba lagi.',
+} as const;
 
 // F7: letters (fingerspelling) or words (signs) -> chips -> sentence -> voice, shown as the
 // 4-stage StageBar. The pipeline itself lives in useSignTranslation (shared with Percakapan).
@@ -22,6 +28,40 @@ export default function TranslatePage() {
     useSessionStore();
   const { emotion, sentenceFace, translating, sentenceFallback, setMode } = useSessionStore();
   const translator = useSettingsStore((s) => s.translator);
+  const faceEnabled = useSettingsStore((s) => s.faceEnabled);
+  const calibrated = useSettingsStore((s) => s.faceBaseline !== null);
+
+  const faceDetail = () => {
+    if (!faceEnabled) return 'Ekspresi wajah dimatikan. Nyalakan di Pengaturan.';
+    const live = emotion ? `Wajah: ${EMOTION_LABELS[emotion]}` : 'Wajah belum terlihat.';
+    const last =
+      !running && sentence
+        ? ` · kalimat terakhir: ${EMOTION_LABELS[sentenceFace.emotion]}${
+            sentenceFace.isQuestion ? ', kalimat tanya' : ''
+          }`
+        : '';
+    return (
+      <div className="flex flex-col gap-2">
+        <span>
+          {live}
+          {last}
+        </span>
+        {/* PRD F13: a neutral-face baseline, so a resting smile or raised brows are not read as emotion. */}
+        <button
+          type="button"
+          onClick={sign.startCalibration}
+          disabled={sign.calibration === 'running'}
+          className="min-h-12 rounded-xl bg-sky-500 px-3 font-semibold text-slate-950 active:bg-sky-400 disabled:opacity-50"
+        >
+          {calibrated ? 'Kalibrasi ulang wajah netral' : 'Kalibrasi wajah netral'}
+        </button>
+        <span className="text-sm text-slate-400">
+          {CALIBRATION_TEXT[sign.calibration] ||
+            (calibrated ? 'Sudah dikalibrasi.' : 'Belum dikalibrasi: tatap kamera 2 detik.')}
+        </span>
+      </div>
+    );
+  };
 
   const stageDetail = (stage: Stage) => {
     switch (stage) {
@@ -33,15 +73,7 @@ export default function TranslatePage() {
             }`
           : 'Tangan belum terlihat.';
       case 'ekspresi':
-        if (!FACE_ENABLED) return 'Segera hadir: deteksi ekspresi wajah (emosi dan kalimat tanya).';
-        if (!running) {
-          return sentence
-            ? `Kalimat terakhir: ${EMOTION_LABELS[sentenceFace.emotion]}${
-                sentenceFace.isQuestion ? ' · kalimat tanya' : ''
-              }`
-            : 'Tekan Mulai untuk membaca ekspresi wajah.';
-        }
-        return emotion ? `Wajah: ${EMOTION_LABELS[emotion]}` : 'Wajah belum terlihat.';
+        return faceDetail();
       case 'interpretasi':
         if (translating) return 'Menerjemahkan dengan Mode B (LLM)…';
         if (glosses.length > 0)
@@ -59,15 +91,34 @@ export default function TranslatePage() {
     <section className="flex h-full flex-col" aria-label="Terjemah">
       <h1 className="sr-only">Terjemah</h1>
       <div className="relative min-h-0 flex-1">
-        <CameraView onFrame={sign.onFrame} onFace={sign.onFace} />
-        <SignOverlay threshold={sign.threshold} classifyMs={sign.classifyMs} mock={sign.mock} />
+        <CameraView
+          onFrame={sign.onFrame}
+          onFace={sign.onFace}
+          face={faceEnabled}
+          faceLabel={emotion ? EMOTION_LABELS[emotion] : ''}
+        />
+        <SignOverlay
+          threshold={sign.threshold}
+          classifyMs={sign.classifyMs}
+          mock={sign.mock}
+          latency={sign.latency}
+          speed={sign.speed}
+        />
+        {sign.calibration === 'running' && (
+          <p
+            role="status"
+            className="absolute inset-x-6 top-1/3 rounded-xl bg-black/70 px-4 py-3 text-center text-xl font-semibold text-white"
+          >
+            {CALIBRATION_TEXT.running}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 p-3">
         <StageBar
           current={currentStage({ running, speaking, wordBuffer, glosses, translating })}
           renderDetail={stageDetail}
-          comingSoon={FACE_ENABLED ? [] : ['ekspresi']}
+          inactive={faceEnabled ? [] : ['ekspresi']}
         />
         <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} />
         {!sign.speechOk && (

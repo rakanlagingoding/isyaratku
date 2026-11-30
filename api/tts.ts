@@ -52,6 +52,16 @@ export function validateTtsInput(body: unknown): TtsInput {
   return { text: text.trim(), emotion: emotion as Emotion, voice: voice as VoiceGender };
 }
 
+/** A provider's HTTP failure; the status lets a quota error reach the client as 429. */
+class ProviderError extends Error {
+  readonly status: number;
+
+  constructor(provider: string, status: number) {
+    super(`${provider} HTTP ${status}`);
+    this.status = status;
+  }
+}
+
 // --- Gemini TTS (Interactions API) ---
 
 export function buildGeminiTtsRequest({ text, emotion, voice }: TtsInput, model: string) {
@@ -104,7 +114,7 @@ async function callGeminiTts(
     body: JSON.stringify(buildGeminiTtsRequest(input, env.TTS_MODEL || DEFAULT_TTS_MODEL)),
     signal: AbortSignal.timeout(Number(env.TTS_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`Gemini TTS HTTP ${res.status}`);
+  if (!res.ok) throw new ProviderError('Gemini TTS', res.status);
   return { body: parseGeminiTtsResponse(await res.json()), type: 'audio/wav' };
 }
 
@@ -152,7 +162,7 @@ async function callAzureTts(
       signal: AbortSignal.timeout(Number(env.TTS_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS),
     },
   );
-  if (!res.ok) throw new Error(`Azure HTTP ${res.status}`);
+  if (!res.ok) throw new ProviderError('Azure', res.status);
   return { body: await res.arrayBuffer(), type: 'audio/mpeg' };
 }
 
@@ -193,7 +203,8 @@ export function createTtsHandler({ env, fetchImpl = fetch, now = Date.now }: Tts
     } catch (err) {
       // Log server-side only; provider errors may echo request details.
       console.error('TTS provider failed', err instanceof Error ? err.message : err);
-      return json({ error: 'Layanan suara gagal' }, 502);
+      const quota = err instanceof ProviderError && err.status === 429;
+      return json({ error: 'Layanan suara gagal' }, quota ? 429 : 502);
     }
   };
 }

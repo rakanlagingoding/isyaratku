@@ -390,3 +390,107 @@ beberapa menit). Deteksi juga tetap penuh saat tidak ada tangan, dan kamera teta
   Mengubah ambang membuat ulang segmenter; chip yang sudah ada tetap bagian kalimat terbuka.
 - **Tidak dibuat:** tangan dominan (fitur dua tangan tidak memakai handedness, jadi tidak akan berefek), mode gelap
   (aplikasi selalu gelap), ekspresi on/off + kalibrasi wajah (ditunda #39), `EmotionBadge` (#39).
+
+### #47 — 2026-11-30 — Ekspresi wajah aktif lagi (mengganti #39) + kotak/label emosi + kalibrasi wajah netral
+Pemilik ingin tahap **Emotion Detection** seperti video acuan (`docs/REFERENCE-VIDEO.md`): kotak di wajah dengan label
+emosi, alis naik menjadikan kalimat tanya (R9), nada suara mengikuti emosi.
+- **Aktif secara bawaan** (`emotion.json` `enabled: true` = nilai awal `settingsStore.faceEnabled`), dengan sakelar
+  **Pengaturan › Ekspresi wajah** untuk HP lemah. Worker menerima `face` di pesan `init` (bukan cek statis lagi);
+  mengubah sakelar membuat ulang worker. Beban: wajah tiap 3 deteksi, dan deteksi sudah dibatasi 20/5 fps (#45).
+- **Kotak + label** (`EmotionBadge` PRD F7): worker menghitung kotak dari landmark wajah (`faceBoxOf`, angka 0–1 saja,
+  tidak ada gambar keluar dari worker) dan `CameraView` menggambarnya dengan `drawFaceBox`. Kanvas dicerminkan CSS,
+  jadi label digambar dengan `scale(-1, 1)` agar terbaca. Label = emosi live; diperbarui walau belum menekan Mulai,
+  tetapi `FaceTracker` (ringkasan kalimat) tetap hanya mengumpulkan saat berjalan.
+- **Kalibrasi wajah netral** (PRD F13): di Terjemah › ketuk tahap Ekspresi › tombol. 2 dtk (`CALIBRATION_MS`) blendshape
+  mentah dikumpulkan; `calibrateFace` = rata-rata tiap blendshape yang dipakai aturan (min. 5 frame wajah, kalau kurang
+  → "Wajah tidak terlihat"). Disimpan di `settingsStore.faceBaseline` (persist), bisa dihapus di Pengaturan.
+  Skor dinormalisasi `clamp((v − base) / (1 − base))` sebelum dibandingkan dengan ambang `emotion.json`; tanpa baseline
+  hasilnya identik dengan sebelumnya (tes lama tetap lulus). Tujuannya: wajah istirahat yang tampak sedikit tersenyum
+  atau beralis naik tidak lagi terbaca senang/bertanya terus.
+- **StageBar:** `comingSoon`/"Segera" diganti `inactive`/"Mati" (wajah dimatikan pengguna, bukan fitur yang belum ada).
+- **Ditolak:** menggeser ambang (`gte + base`) — bisa melewati 1 untuk wajah istirahat yang tinggi; normalisasi tetap
+  dalam 0–1.
+
+### #48 — 2026-11-30 — Pedoman perilaku agen Karpathy ditambahkan ke CLAUDE.md
+Isi `CLAUDE.md` dari `multica-ai/andrej-karpathy-skills` (MIT) diunduh dengan `curl` lalu ditempel di akhir
+`CLAUDE.md`, di bawah judul "Pedoman perilaku agen (Karpathy)". Judul diturunkan satu tingkat dan isinya tidak diubah.
+- **Alasan:** mengurangi asumsi diam-diam, abstraksi berlebihan, dan diff di luar permintaan saat agen AI bekerja.
+- **Prioritas:** jika ada yang bertentangan, aturan IsyaratKu di bagian atas `CLAUDE.md` yang menang.
+- **Ditolak:** memasang lewat `/plugin` Claude Code. Cara itu hanya berlaku di mesin masing-masing, tidak ikut repo,
+  sehingga anggota tim lain tidak mendapatkannya.
+
+### #49 — 2026-11-30 — Mode hemat otomatis (PRD §10) + alat ukur FPS dan latensi di Mode debug
+**Masalah:** PRD §10 meminta penurunan beban bertahap jika FPS < 12, tetapi resolusi kamera dan laju wajah tetap.
+Kolom FPS dan latensi di tabel metrik PROGRESS kosong karena tidak ada angka yang bisa dibaca saat uji HP.
+- **Mode hemat** (`src/lib/lowFps.ts`, `LowFpsGuard`): FPS deteksi < 12 selama 3 dtk → kamera `applyConstraints`
+  480×360 (`LOW_VIDEO_CONSTRAINTS`, tetap 4:3). Masih < 12 selama 3 dtk berikutnya → wajah tiap 5 deteksi (pesan
+  worker `faceEvery`). Laju idle 5 fps tanpa tangan (#45) tidak dihitung. Langkah tidak dibatalkan dalam satu sesi,
+  supaya HP yang kepayahan tidak bolak-balik naik-turun; membuka ulang halaman mengembalikan ke normal.
+- **FPS menit 1 vs menit 5** (`MinuteFps` di `src/lib/fps.ts`): rata-rata FPS hanya saat laju aktif (ada tangan),
+  dihitung sejak detektor siap. Turun jauh di menit 5 = throttling termal.
+- **Latensi isyarat → suara:** dari chip terakhir kalimat ditambahkan sampai suara benar-benar mulai (`onStart` baru
+  di `speak`: `utterance.onstart` atau `audio.play()` selesai). Termasuk jeda akhir kalimat (kata 1 dtk, abjad 2,5 dtk),
+  penerjemahan, dan TTS. Itulah waktu yang dirasakan pengguna. Tampil di Mode debug: terakhir, rata-rata, jumlah.
+- **Risiko:** pada wajah tiap 5 deteksi dan FPS < 12, kalibrasi wajah 2 dtk bisa mendapat < 5 sampel
+  (`MIN_CALIBRATION_SAMPLES`) → "Wajah tidak terlihat". Perbaiki jika terjadi di HP.
+
+### #50 — 2026-11-30 — Model Mode B default diganti ke `gemini-flash-lite-latest` (timeout di HP)
+**Gejala (uji iPhone 13, build produksi lewat tunnel):** Mode B dipilih tetapi kalimat terasa seperti Mode A; latensi
+isyarat → suara rata-rata 8,2 dtk. Log server: `Gemini request failed The operation was aborted due to timeout`.
+**Akar masalah:** `gemini-3.1-flash-lite` (tier gratis) lambat dan tidak stabil: 8 request langsung → median 2,4–2,9 dtk,
+maks 5,4 dtk, request macet > 15 dtk, dan 503 "high demand". Request yang lewat `LLM_TIMEOUT_MS` 4 dtk jatuh ke Mode A,
+jadi pengguna menunggu 4 dtk lalu tetap mendapat Mode A. Thinking bukan penyebab (`thoughtsTokenCount` 0).
+- **Perbaikan:** `DEFAULT_MODEL` di `api/translate.ts` = `gemini-flash-lite-latest`: median 0,7 dtk, maks 1,4 dtk
+  (langsung); lewat tunnel 8/8 sukses 1,0–1,9 dtk. Kualitas pada 8 contoh setara. `LLM_MODEL` di `.env` tetap bisa menimpa.
+- **Risiko:** `-latest` adalah alias; Google bisa memindahkannya ke model lain. Angka BLEU/chrF Mode B di PROGRESS
+  diukur dengan `gemini-3.1-flash-lite` → jalankan ulang `npm run eval` sebelum laporan.
+- **Ditolak:** menaikkan `LLM_TIMEOUT_MS` (menambah latensi, target PRD ≤ 2 dtk); `gemini-2.5-flash-lite` (404, tidak
+  tersedia untuk pengguna baru).
+
+### #51 — 2026-11-30 — Kata dikunci saat tangan berhenti (mode `pause`) + frame deteksi diperkecil
+**Keluhan pemilik (uji iPhone 13):** keputusan kata terlalu cepat dan sering salah; sistem harus memahami gerakan utuh,
+dan peraga memang berhenti sejenak di antara kata. Titik tangan juga terasa tertinggal.
+- **Mode `pause`** (`WordSegmenter` `commitOn: 'pause'`, dipakai aplikasi; `'stable'` lama tetap ada untuk tes/kembali):
+  setiap prediksi ≥ ambang menjadi **suara**. Kata diputuskan saat tangan **diam ≥ 350 ms** (`holdMs`), hilang dari
+  kamera, atau terbaca `_IDLE`. Pemenang butuh ≥ 3 suara (`minVotes`) dan ≥ 60% (`minShare`); suara terbelah → tidak
+  ada chip (lebih baik diam daripada salah). Suara baru dihitung setelah 12 frame window (±0,8 dtk) gerakan baru
+  (`minMoveFrames`), agar ujung isyarat sebelumnya yang masih ada di window 2 dtk tidak ikut. Kata yang sama dua kali
+  boleh asal dipisah jeda. `minGlossGapMs`/`stableCount` tidak dipakai di mode ini.
+- **Gerak** (`src/lib/motion.ts`, `HandMotion`): rata-rata perpindahan 21 titik landmark mentah per detik (satuan tinggi
+  gambar, x dikali rasio aspek), tangan tercepat. Fitur model dinormalisasi per tangan, jadi tidak bisa dipakai.
+  `STILL_SPEED` 0,25 masih tebakan → Mode debug menampilkan `gerak X · diam/bergerak` untuk kalibrasi di HP.
+- **Frame deteksi** (`CameraView`): sisi terpanjang 384 px (`createImageBitmap` `resizeWidth/Height`, `resizeQuality: 'low'`)
+  sebelum dikirim ke worker; jika browser menolak opsi resize → kirim ukuran penuh. Koordinat landmark tetap 0–1. HUD
+  menulis `480×640 → 384`. Ini mengganti "Ditunda" di #45.
+- **Konsekuensi:** chip muncul setelah jeda (±0,35 dtk setelah tangan berhenti), bukan di tengah gerakan; isyarat
+  pendek (< 0,8 dtk gerakan) tidak akan terkunci. **Belum diuji di HP:** nilai `STILL_SPEED`, akurasi tangan jauh pada 384 px.
+- **Tidak diubah:** penghalusan One Euro (`minCutoff` 1,0); ubah hanya jika titik tangan masih tertinggal setelah ini.
+
+### #52 — 2026-12-01 — Suara AI jadi bawaan (mengganti bawaan #44) + petunjuk mode jeda
+**Diputuskan pemilik** (demo harus ekspresif dan bisa laki-laki; iPhone hanya punya suara Indonesia perempuan).
+- `speechProvider` bawaan `ai`. Pengaturan tersimpan versi 1 dipindah ke `ai` **satu kali** (`persist` versi 2);
+  pilihan "Suara HP" sesudahnya dihormati.
+- **Kuota:** jika penyedia membalas 429, `/api/tts` meneruskan 429 (bukan 502) dan klien memakai suara HP selama
+  60 dtk sebelum mencoba AI lagi, agar kalimat berikutnya tidak menunggu request yang pasti gagal.
+- **Konsekuensi:** latensi isyarat → suara ±5 dtk lebih lama (target PRD ≤ 2 dtk hanya tercapai dengan suara HP);
+  kuota gratis Gemini TTS 10 kalimat/hari. Diuji 2026-12-01: satu request asli → 200, WAV, suara laki-laki, 4,7 dtk.
+- **Petunjuk keyakinan** mode Kata: "MAKAN 92% — berhenti sejenak" / "58% — peragakan lebih jelas"; petunjuk hilang
+  saat chip terkunci. Mode Abjad tetap "58% — tahan lebih stabil" (PRD F7).
+
+### #53 — 2026-12-01 — Perbaikan hasil review kode
+- **Mode jeda** (melengkapi #51): satu frame tangan hilang atau tebakan `_IDLE` ragu bukan jeda; tangan diam
+  memutuskan hanya setelah ≥ 3 suara (keyakinan yang baru muncul saat jeda tidak terbuang); gerakan awal isyarat saat
+  model masih menebak `_IDLE` tetap dihitung.
+- Balasan Mode B yang datang setelah **Hapus** atau setelah pindah halaman dibuang.
+- Percakapan: selama mikrofon mendengarkan, kalimat ditampilkan tetapi **tidak diucapkan**; menekan mikrofon juga
+  mematikan status "berbicara".
+- Kalibrasi wajah menunggu sampai 6 dtk jika 2 dtk memberi < 5 sampel (tanpa tangan, deteksi hanya 5 fps).
+- Mode hemat: jeda sampel > 1 dtk (tab tersembunyi) tidak dihitung sebagai FPS rendah.
+- Latensi debug dihitung dari gerakan terakhir (Kata) atau huruf terakhir (Abjad), bukan dari waktu chip muncul.
+- Ejaan setengah jadi dihapus saat segmenter dibuat ulang (pindah halaman/mode).
+
+### #54 — 2026-12-01 — Folder dirapikan
+`docs/superpowers/` → `docs/rencana/`; `docs/PROMPTS.md` → `docs/arsip/prompt-per-fase.md`; `docs/CONTEXT.md` →
+`docs/arsip/konteks-perencanaan.md`. File sisa di root (halaman uji wajah, zip kit dan model, `graphify-out/`) dipindah
+ke folder `Isyaratku-arsip` di luar repo, tidak dihapus. `.vscode/`, `graphify-out/`, `skills-lock.json` masuk
+`.gitignore`. Nama file kode dan `PRD.md` tidak diubah. Deploy tetap ditunda (#18).
