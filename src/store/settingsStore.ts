@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { FaceBaseline } from '../lib/emotion';
 import type { SpeechProvider } from '../lib/speech';
+import emotionConfig from '../data/emotion.json';
 import type { TranslatorMode, VoiceGender } from '../types';
 
 // F11 settings, persisted in localStorage. New fields get their default from the initial state
@@ -20,6 +22,12 @@ type SettingsState = {
   /** Minimum model confidence for a letter/sign to count (PRD F4 default 0.8, F11 range 0.5–0.95). */
   threshold: number;
   setThreshold: (threshold: number) => void;
+  /** Face expression (F13): emotion label, question from raised brows, voice tone. Off = no face model. */
+  faceEnabled: boolean;
+  setFaceEnabled: (faceEnabled: boolean) => void;
+  /** Resting face from "Kalibrasi wajah netral" (PRD F13); null = not calibrated. */
+  faceBaseline: FaceBaseline | null;
+  setFaceBaseline: (faceBaseline: FaceBaseline | null) => void;
 };
 
 export const THRESHOLD_MIN = 0.5;
@@ -44,6 +52,10 @@ export const useSettingsStore = create<SettingsState>()(
             ? Math.min(THRESHOLD_MAX, Math.max(THRESHOLD_MIN, threshold))
             : THRESHOLD_DEFAULT,
         }),
+      faceEnabled: emotionConfig.enabled,
+      setFaceEnabled: (faceEnabled) => set({ faceEnabled }),
+      faceBaseline: null,
+      setFaceBaseline: (faceBaseline) => set({ faceBaseline }),
     }),
     { name: 'isyaratku-settings', version: 1 },
   ),

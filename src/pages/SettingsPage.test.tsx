@@ -17,3 +17,24 @@ describe('SettingsPage threshold (F11)', () => {
     expect(screen.getByText('65%')).toBeInTheDocument();
   });
 });
+
+describe('SettingsPage face expression (F11, F13)', () => {
+  it('switches face expression on and off', () => {
+    useSettingsStore.getState().setFaceEnabled(true);
+    render(<SettingsPage />);
+    const toggle = screen.getByRole('checkbox', { name: /Ekspresi wajah/ });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(useSettingsStore.getState().faceEnabled).toBe(false);
+    useSettingsStore.getState().setFaceEnabled(true);
+  });
+
+  it('shows the calibration status and can clear it', () => {
+    useSettingsStore.getState().setFaceBaseline({ browInnerUp: 0.3 });
+    render(<SettingsPage />);
+    expect(screen.getByText(/Sudah dikalibrasi/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus kalibrasi' }));
+    expect(useSettingsStore.getState().faceBaseline).toBeNull();
+    expect(screen.getByText(/Belum dikalibrasi/)).toBeInTheDocument();
+  });
+});

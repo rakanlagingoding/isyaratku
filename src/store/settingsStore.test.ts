@@ -19,3 +19,20 @@ describe('settingsStore threshold (F11)', () => {
     expect(store().threshold).toBe(THRESHOLD_DEFAULT);
   });
 });
+
+describe('settingsStore face (F11, F13)', () => {
+  it('turns face expression on by default and can switch it off', () => {
+    expect(store().faceEnabled).toBe(true);
+    store().setFaceEnabled(false);
+    expect(store().faceEnabled).toBe(false);
+    store().setFaceEnabled(true);
+  });
+
+  it('stores and clears the neutral-face calibration', () => {
+    expect(store().faceBaseline).toBeNull();
+    store().setFaceBaseline({ browInnerUp: 0.3 });
+    expect(store().faceBaseline).toEqual({ browInnerUp: 0.3 });
+    store().setFaceBaseline(null);
+    expect(store().faceBaseline).toBeNull();
+  });
+});

@@ -11,15 +11,15 @@ const STAGES: ReadonlyArray<{ id: Stage; label: string }> = [
 type Props = {
   current: Stage | null;
   renderDetail: (stage: Stage) => ReactNode;
-  /** Stages not available yet: shown muted with "Segera" (coming soon). */
-  comingSoon?: ReadonlyArray<Stage>;
+  /** Stages switched off in Settings (e.g. face expression): marked "Mati". */
+  inactive?: ReadonlyArray<Stage>;
 };
 
 /**
  * PRD F7: the 4 pipeline stages under the camera. The running stage is highlighted (color + dot +
  * aria-current); tapping a stage opens its detail below the bar.
  */
-export default function StageBar({ current, renderDetail, comingSoon = [] }: Props) {
+export default function StageBar({ current, renderDetail, inactive = [] }: Props) {
   const [open, setOpen] = useState<Stage | null>(null);
   return (
     <nav aria-label="Tahap penerjemahan">
@@ -45,9 +45,9 @@ export default function StageBar({ current, renderDetail, comingSoon = [] }: Pro
                   {i + 1}
                 </span>
                 {label}
-                {comingSoon.includes(id) && (
+                {inactive.includes(id) && (
                   <span className="text-[0.625rem] leading-none font-normal text-amber-300">
-                    Segera
+                    Mati
                   </span>
                 )}
               </button>

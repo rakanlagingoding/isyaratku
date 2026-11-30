@@ -18,18 +18,48 @@ const RULES = config.rules as Record<Exclude<Emotion, 'netral'>, Rule>;
 const ORDER = config.order as Emotion[];
 const QUESTION_GTE = RULES.bertanya.gte;
 
-const average = (b: Blendshapes, names: string[]) =>
-  names.reduce((sum, n) => sum + (b[n] ?? 0), 0) / names.length;
+/** Per-person resting scores from "Kalibrasi wajah netral" (PRD F13), by blendshape name. */
+export type FaceBaseline = Readonly<Record<string, number>>;
+
+/** ~0.7 s of face frames at the current rate (face every 3rd detection, DECISIONS #45). */
+export const MIN_CALIBRATION_SAMPLES = 5;
+/** "Kalibrasi wajah netral" looks at the face this long (PRD F13: 2 seconds). */
+export const CALIBRATION_MS = 2000;
+/** Blendshapes the rules read; calibration and normalization only touch these. */
+const RULE_NAMES = [...new Set(Object.values(RULES).flatMap((r) => r.avg))];
+
+/**
+ * A score relative to the person's resting face: 0 at their baseline, 1 at the maximum.
+ * Without a baseline this is the raw score, so uncalibrated behaviour is unchanged.
+ */
+const score = (b: Blendshapes, name: string, baseline?: FaceBaseline | null) => {
+  const v = b[name] ?? 0;
+  const base = baseline?.[name] ?? 0;
+  if (base <= 0) return v;
+  if (base >= 1) return 0;
+  return Math.min(1, Math.max(0, (v - base) / (1 - base)));
+};
+
+const average = (b: Blendshapes, names: string[], baseline?: FaceBaseline | null) =>
+  names.reduce((sum, n) => sum + score(b, n, baseline), 0) / names.length;
 
 /** First rule in `emotion.json` order whose average reaches its threshold wins. */
-export function toEmotion(b: Blendshapes): FaceSignal {
-  const browInnerUp = b.browInnerUp ?? 0;
+export function toEmotion(b: Blendshapes, baseline?: FaceBaseline | null): FaceSignal {
+  const browInnerUp = score(b, 'browInnerUp', baseline);
   for (const emotion of ORDER) {
     if (emotion === 'netral') break;
     const rule = RULES[emotion];
-    if (average(b, rule.avg) >= rule.gte) return { emotion, browInnerUp };
+    if (average(b, rule.avg, baseline) >= rule.gte) return { emotion, browInnerUp };
   }
   return { emotion: 'netral', browInnerUp };
+}
+
+/** Mean of each rule blendshape over neutral-face frames; null when too few frames had a face. */
+export function calibrateFace(samples: readonly Blendshapes[]): FaceBaseline | null {
+  if (samples.length < MIN_CALIBRATION_SAMPLES) return null;
+  return Object.fromEntries(
+    RULE_NAMES.map((n) => [n, samples.reduce((sum, b) => sum + (b[n] ?? 0), 0) / samples.length]),
+  );
 }
 
 /** Collects face frames of the open sentence; `summary` is read when the sentence ends. */

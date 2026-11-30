@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadModels, type Classifier } from '../lib/classifier';
 import { toFeatures } from '../lib/features';
 import { Segmenter, WordSegmenter, type GlossSegmenter } from '../lib/segmenter';
-import { FaceTracker, toEmotion, type Blendshapes } from '../lib/emotion';
+import {
+  CALIBRATION_MS,
+  FaceTracker,
+  calibrateFace,
+  toEmotion,
+  type Blendshapes,
+} from '../lib/emotion';
 import { isSpeechSupported, speak, stopSpeaking, unlockSpeech } from '../lib/speech';
 import { translateModeB } from '../lib/translator/modeB';
 import { useSessionStore } from '../store/sessionStore';
@@ -11,6 +17,9 @@ import type { Emotion, HandFrame, Prediction } from '../types';
 import vocab from '../data/vocab.json';
 
 const IDLE = vocab.signs.at(-1); // vocab.json: `_IDLE` is the last sign class
+
+/** "Kalibrasi wajah netral" (PRD F13): idle, collecting for CALIBRATION_MS, saved, or no face seen. */
+export type CalibrationState = 'idle' | 'running' | 'done' | 'failed';
 
 /**
  * The sign pipeline shared by Terjemah (F7) and Percakapan (F8): letters or signs -> chips ->
@@ -27,10 +36,15 @@ export function useSignTranslation(opts: { onSentence?: (text: string) => void }
   const [speechOk] = useState(() => isSpeechSupported());
   const [face] = useState(() => new FaceTracker());
   const [classifyMs, setClassifyMs] = useState(0); // Mode debug only
+  const [calibration, setCalibration] = useState<CalibrationState>('idle');
+  const calibrationSamples = useRef<Blendshapes[] | null>(null); // non-null while calibrating
+  const calibrationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     onSentenceRef.current = opts.onSentence;
   }, [opts.onSentence]);
+
+  useEffect(() => () => clearTimeout(calibrationTimer.current), []);
 
   useEffect(() => {
     let disposed = false;
@@ -137,15 +151,31 @@ export function useSignTranslation(opts: { onSentence?: (text: string) => void }
 
   const onFace = useCallback(
     (blendshapes: Blendshapes | null, t: number) => {
+      if (blendshapes) calibrationSamples.current?.push(blendshapes); // raw scores: the baseline
       const s = useSessionStore.getState();
-      if (!s.running) return;
-      const signal = blendshapes ? toEmotion(blendshapes) : null;
-      face.push(signal, t);
+      const signal = blendshapes
+        ? toEmotion(blendshapes, useSettingsStore.getState().faceBaseline)
+        : null;
+      // The live label (face box) updates even before Mulai; only a running sentence collects.
       const next = signal?.emotion ?? null;
       if (next !== s.emotion) s.setEmotion(next); // avoid a re-render on every face frame
+      if (s.running) face.push(signal, t);
     },
     [face],
   );
+
+  /** Look at a neutral face for CALIBRATION_MS, then save it as this person's baseline. */
+  const startCalibration = useCallback(() => {
+    clearTimeout(calibrationTimer.current);
+    calibrationSamples.current = [];
+    setCalibration('running');
+    calibrationTimer.current = setTimeout(() => {
+      const baseline = calibrateFace(calibrationSamples.current ?? []);
+      calibrationSamples.current = null;
+      if (baseline) useSettingsStore.getState().setFaceBaseline(baseline);
+      setCalibration(baseline ? 'done' : 'failed');
+    }, CALIBRATION_MS);
+  }, []);
 
   const toggleRunning = () => {
     const s = useSessionStore.getState();
@@ -177,6 +207,8 @@ export function useSignTranslation(opts: { onSentence?: (text: string) => void }
     speechOk,
     threshold,
     classifyMs,
+    calibration,
+    startCalibration,
     mock: classifier?.status(mode) === 'mock',
     signsReady: classifier?.status('signs') === 'model',
   };

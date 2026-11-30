@@ -8,7 +8,13 @@
 
 import { FaceLandmarker, FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { chooseDelegate, median, shouldTryCpu, type Delegate } from '../lib/delegate';
-import { FACE_MODEL_PATH, HAND_MODEL_PATH, MEDIAPIPE_WASM_PATH } from '../lib/landmarks';
+import {
+  FACE_MODEL_PATH,
+  HAND_MODEL_PATH,
+  MEDIAPIPE_WASM_PATH,
+  faceBoxOf,
+  type FaceBox,
+} from '../lib/landmarks';
 import emotionConfig from '../data/emotion.json';
 import type { FromWorker, ToWorker } from './protocol';
 
@@ -74,7 +80,7 @@ async function benchmark(candidate: HandLandmarker): Promise<number> {
   return median(times.slice(WARMUP_RUNS));
 }
 
-async function init(preferred: Delegate | null): Promise<void> {
+async function init(preferred: Delegate | null, wantFace: boolean): Promise<void> {
   const t0 = performance.now();
   post({ type: 'progress', stage: 'download' });
   // `true` loads the ES-module build of the wasm loader, required inside module workers.
@@ -118,7 +124,7 @@ async function init(preferred: Delegate | null): Promise<void> {
       return;
     }
     landmarker = active;
-    if (emotionConfig.enabled) void loadFace(fileset, delegate); // off = coming soon (DECISIONS #39)
+    if (wantFace) void loadFace(fileset, delegate); // Pengaturan > Ekspresi wajah (DECISIONS #47)
     const now = performance.now();
     const timings = {
       downloadMs: t1 - t0,
@@ -179,15 +185,21 @@ async function loadFace(
   }
 }
 
+type FaceResult = { blendshapes: Record<string, number> | null; faceBox: FaceBox | null };
+
 /** Face every N frames (PRD F13) to keep the frame rate; a face error never drops the hand result. */
-function detectFace(frame: FrameMsg): Record<string, number> | null | undefined {
+function detectFace(frame: FrameMsg): FaceResult | undefined {
   if (!face || frameCount % emotionConfig.runEveryNFrames !== 0) return undefined;
   try {
-    const categories = face.detectForVideo(frame.bitmap, frame.timestamp).faceBlendshapes[0]
-      ?.categories;
-    return categories
-      ? Object.fromEntries(categories.map(({ categoryName, score }) => [categoryName, score]))
-      : null;
+    const result = face.detectForVideo(frame.bitmap, frame.timestamp);
+    const categories = result.faceBlendshapes[0]?.categories;
+    if (!categories) return { blendshapes: null, faceBox: null };
+    return {
+      blendshapes: Object.fromEntries(
+        categories.map(({ categoryName, score }) => [categoryName, score]),
+      ),
+      faceBox: faceBoxOf(result.faceLandmarks[0] ?? []),
+    };
   } catch (err) {
     console.error('Face detectForVideo failed', err);
     return undefined;
@@ -200,7 +212,7 @@ function detect(frame: FrameMsg, active: HandLandmarker): void {
     const start = performance.now();
     const result = active.detectForVideo(frame.bitmap, frame.timestamp);
     const detectMs = performance.now() - start;
-    const blendshapes = detectFace(frame);
+    const faceResult = detectFace(frame);
     post({
       type: 'result',
       timestamp: frame.timestamp,
@@ -210,7 +222,7 @@ function detect(frame: FrameMsg, active: HandLandmarker): void {
       handedness: result.handedness.map((cats) =>
         cats.map(({ categoryName, score }) => ({ categoryName, score })),
       ),
-      ...(blendshapes === undefined ? {} : { blendshapes }),
+      ...faceResult,
     });
   } catch (err) {
     console.error('detectForVideo failed', err);
@@ -224,7 +236,7 @@ scope.onmessage = (event) => {
   const msg = event.data;
   switch (msg.type) {
     case 'init':
-      init(msg.preferred).catch((err: unknown) => {
+      init(msg.preferred, msg.face).catch((err: unknown) => {
         console.error('Hand detector init failed', err);
         post({ type: 'error', message: err instanceof Error ? err.message : String(err) });
       });

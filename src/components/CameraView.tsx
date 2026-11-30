@@ -7,7 +7,7 @@ import {
   type CameraErrorKind,
 } from '../lib/camera';
 import { detectIntervalMs } from '../lib/detectRate';
-import { drawHands, handCount, toHandFrame } from '../lib/landmarks';
+import { drawFaceBox, drawHands, handCount, toHandFrame, type FaceBox } from '../lib/landmarks';
 import { FpsMeter } from '../lib/fps';
 import { webglRendererName } from '../lib/delegate';
 import { delegateCacheKey, loadCachedDelegate, saveCachedDelegate } from '../lib/delegateCache';
@@ -37,6 +37,10 @@ type Props = {
   onFrame?: (frame: HandFrame, aspect: number) => void;
   /** Face blendshapes every few frames (F13); null = no face in view. */
   onFace?: (blendshapes: Blendshapes | null, timestamp: number) => void;
+  /** Load the face landmarker (Pengaturan > Ekspresi wajah); changing it restarts the detector. */
+  face?: boolean;
+  /** Emotion label drawn on the face box (F7 `EmotionBadge`); empty = box only. */
+  faceLabel?: string;
 };
 
 const STAGE_TEXT: Record<LoadStage, string> = {
@@ -51,11 +55,12 @@ const WORKER_SUPPORTED = typeof Worker !== 'undefined';
 const formatMs = (ms: number | null) => (ms === null ? 'gagal' : `${ms.toFixed(0)}ms`);
 const formatSec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
-export default function CameraView({ onFrame, onFace }: Props) {
+export default function CameraView({ onFrame, onFace, face = false, faceLabel = '' }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onFrameRef = useRef(onFrame);
   const onFaceRef = useRef(onFace);
+  const faceLabelRef = useRef(faceLabel);
   const [status, setStatus] = useState<Status>(WORKER_SUPPORTED ? 'starting' : 'error');
   const [stage, setStage] = useState<LoadStage>('download');
   const [errorKind, setErrorKind] = useState<CameraErrorKind | 'model'>(
@@ -79,7 +84,8 @@ export default function CameraView({ onFrame, onFace }: Props) {
   useEffect(() => {
     onFrameRef.current = onFrame;
     onFaceRef.current = onFace;
-  }, [onFrame, onFace]);
+    faceLabelRef.current = faceLabel;
+  }, [onFrame, onFace, faceLabel]);
 
   useEffect(() => {
     if (!WORKER_SUPPORTED) return;
@@ -115,6 +121,7 @@ export default function CameraView({ onFrame, onFace }: Props) {
     // Rendering state.
     const smoother = new HandSmoother();
     let target: HandFrame | null = null; // latest smoothed detection
+    let faceBox: FaceBox | null = null; // latest face box (face runs every few frames)
     let display: HandFrame | null = null; // what is drawn, tweened toward target
     let lastRender = performance.now();
 
@@ -177,7 +184,10 @@ export default function CameraView({ onFrame, onFace }: Props) {
       if (target) {
         display = tweenHands(display, target, dt);
         const ctx = canvas.getContext('2d');
-        if (ctx) drawHands(ctx, display, canvas.width, canvas.height);
+        if (ctx) {
+          drawHands(ctx, display, canvas.width, canvas.height);
+          if (faceBox) drawFaceBox(ctx, faceBox, faceLabelRef.current, canvas.width, canvas.height);
+        }
       }
     };
 
@@ -234,6 +244,7 @@ export default function CameraView({ onFrame, onFace }: Props) {
           const v = videoRef.current;
           const aspect = v && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
           onFrameRef.current?.(frame, aspect);
+          if (msg.faceBox !== undefined) faceBox = msg.faceBox;
           if (msg.blendshapes !== undefined) onFaceRef.current?.(msg.blendshapes, msg.timestamp);
 
           detectMsAvg = detectMsAvg === 0 ? msg.detectMs : detectMsAvg * 0.9 + msg.detectMs * 0.1;
@@ -263,7 +274,7 @@ export default function CameraView({ onFrame, onFace }: Props) {
       console.error('Hand detector worker crashed', event);
       fail('model', `worker: ${event.message || 'gagal dijalankan'}`);
     };
-    const init: ToWorker = { type: 'init', preferred: loadCachedDelegate(cacheKey) };
+    const init: ToWorker = { type: 'init', preferred: loadCachedDelegate(cacheKey), face };
     worker.postMessage(init);
 
     const startCamera = async () => {
@@ -308,7 +319,7 @@ export default function CameraView({ onFrame, onFace }: Props) {
       worker.postMessage(close);
       worker.terminate();
     };
-  }, [attempt, renderer]);
+  }, [attempt, renderer, face]);
 
   const errorText =
     errorKind === 'model'

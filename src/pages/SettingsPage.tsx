@@ -14,6 +14,10 @@ export default function SettingsPage() {
   const setSpeechProvider = useSettingsStore((s) => s.setSpeechProvider);
   const threshold = useSettingsStore((s) => s.threshold);
   const setThreshold = useSettingsStore((s) => s.setThreshold);
+  const faceEnabled = useSettingsStore((s) => s.faceEnabled);
+  const setFaceEnabled = useSettingsStore((s) => s.setFaceEnabled);
+  const calibrated = useSettingsStore((s) => s.faceBaseline !== null);
+  const setFaceBaseline = useSettingsStore((s) => s.setFaceBaseline);
   // Voices load asynchronously in some browsers: re-render when the list arrives.
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useEffect(() => onVoicesChanged(rerender), []);
@@ -114,6 +118,41 @@ export default function SettingsPage() {
           Lebih rendah: isyarat lebih mudah diterima tapi lebih sering salah. Lebih tinggi: lebih
           teliti tapi harus ditahan lebih stabil.
         </span>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-xl bg-slate-800 px-4 py-3">
+        <label className="flex min-h-12 items-center justify-between gap-4">
+          <span>
+            <span className="block text-base font-medium text-white">Ekspresi wajah</span>
+            <span className="block text-sm text-slate-400">
+              Label emosi di wajah, alis naik jadi kalimat tanya, nada suara. Matikan jika HP terasa
+              berat.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            {...{ switch: '' }}
+            className="h-6 w-6 shrink-0 accent-sky-500"
+            checked={faceEnabled}
+            onChange={(e) => setFaceEnabled(e.target.checked)}
+          />
+        </label>
+        <div className="flex min-h-12 items-center justify-between gap-4">
+          <span className="text-sm text-slate-300">
+            {calibrated
+              ? 'Sudah dikalibrasi.'
+              : 'Belum dikalibrasi. Lakukan di Terjemah › ketuk tahap Ekspresi.'}
+          </span>
+          {calibrated && (
+            <button
+              type="button"
+              onClick={() => setFaceBaseline(null)}
+              className="min-h-12 shrink-0 rounded-xl bg-slate-700 px-3 text-sm font-semibold text-white active:bg-slate-600"
+            >
+              Hapus kalibrasi
+            </button>
+          )}
+        </div>
       </div>
 
       <label className="flex min-h-12 items-center justify-between gap-4 rounded-xl bg-slate-800 px-4 py-3">
