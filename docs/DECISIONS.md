@@ -390,3 +390,23 @@ beberapa menit). Deteksi juga tetap penuh saat tidak ada tangan, dan kamera teta
   Mengubah ambang membuat ulang segmenter; chip yang sudah ada tetap bagian kalimat terbuka.
 - **Tidak dibuat:** tangan dominan (fitur dua tangan tidak memakai handedness, jadi tidak akan berefek), mode gelap
   (aplikasi selalu gelap), ekspresi on/off + kalibrasi wajah (ditunda #39), `EmotionBadge` (#39).
+
+### #47 — 2026-11-30 — Ekspresi wajah aktif lagi (mengganti #39) + kotak/label emosi + kalibrasi wajah netral
+Pemilik ingin tahap **Emotion Detection** seperti video acuan (`docs/REFERENCE-VIDEO.md`): kotak di wajah dengan label
+emosi, alis naik menjadikan kalimat tanya (R9), nada suara mengikuti emosi.
+- **Aktif secara bawaan** (`emotion.json` `enabled: true` = nilai awal `settingsStore.faceEnabled`), dengan sakelar
+  **Pengaturan › Ekspresi wajah** untuk HP lemah. Worker menerima `face` di pesan `init` (bukan cek statis lagi);
+  mengubah sakelar membuat ulang worker. Beban: wajah tiap 3 deteksi, dan deteksi sudah dibatasi 20/5 fps (#45).
+- **Kotak + label** (`EmotionBadge` PRD F7): worker menghitung kotak dari landmark wajah (`faceBoxOf`, angka 0–1 saja,
+  tidak ada gambar keluar dari worker) dan `CameraView` menggambarnya dengan `drawFaceBox`. Kanvas dicerminkan CSS,
+  jadi label digambar dengan `scale(-1, 1)` agar terbaca. Label = emosi live; diperbarui walau belum menekan Mulai,
+  tetapi `FaceTracker` (ringkasan kalimat) tetap hanya mengumpulkan saat berjalan.
+- **Kalibrasi wajah netral** (PRD F13): di Terjemah › ketuk tahap Ekspresi › tombol. 2 dtk (`CALIBRATION_MS`) blendshape
+  mentah dikumpulkan; `calibrateFace` = rata-rata tiap blendshape yang dipakai aturan (min. 5 frame wajah, kalau kurang
+  → "Wajah tidak terlihat"). Disimpan di `settingsStore.faceBaseline` (persist), bisa dihapus di Pengaturan.
+  Skor dinormalisasi `clamp((v − base) / (1 − base))` sebelum dibandingkan dengan ambang `emotion.json`; tanpa baseline
+  hasilnya identik dengan sebelumnya (tes lama tetap lulus). Tujuannya: wajah istirahat yang tampak sedikit tersenyum
+  atau beralis naik tidak lagi terbaca senang/bertanya terus.
+- **StageBar:** `comingSoon`/"Segera" diganti `inactive`/"Mati" (wajah dimatikan pengguna, bukan fitur yang belum ada).
+- **Ditolak:** menggeser ambang (`gte + base`) — bisa melewati 1 untuk wajah istirahat yang tinggi; normalisasi tetap
+  dalam 0–1.

@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-11-30 (F8 Percakapan, F7 `TranslationText`, F11 ambang keyakinan — DECISIONS #46; laju deteksi 20/5 fps — DECISIONS #45)
+**Terakhir diperbarui:** 2026-11-30 (ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -53,18 +53,18 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 
 ## Fase 7 — Ekspresi, suara, 4 tahap, percakapan (4–10 Jan)
 
-- [ ] **Ditunda — segera hadir (DECISIONS #39):** ekspresi wajah dimatikan (`emotion.json` `enabled: false`); kode di bawah tetap ada
+- [x] Ekspresi wajah **aktif lagi** (2026-11-30, DECISIONS #47 mengganti #39): bawaan nyala, sakelar di Pengaturan
 - [x] F13: `emotion.ts` (`toEmotion` + `FaceTracker` ringkasan kalimat) + 10 unit test blendshapes sintetis; FaceLandmarker di worker tangan tiap 3 frame (tanpa `face.ts` terpisah, DECISIONS #36); tahap Ekspresi menampilkan emosi live (2026-11-27). Belum diuji di HP: FPS ≥ 15 tangan + wajah, deteksi ≤ 0,5 dtk. Kalibrasi wajah netral → F11
 - [x] Emosi ke translator Mode A: R9 (alis naik → `?`) lewat `takeSentence(face)`; emosi kalimat → nada suara `speak` (2026-11-27)
 - [x] Emosi + isQuestion di prompt Mode B (2026-11-27; `buildGeminiRequest` di `src/lib/translator/llm.ts`)
 - [x] F6: `api/tts.ts` suara AI: **Gemini TTS** (key Mode B) atau Azure, prosody/gaya per emosi, fallback Web Speech (offline, gagal, timeout 3 dtk, `play()` ditolak; 503 = lewati sesi itu) (2026-11-27/28, DECISIONS #41–#42). Uji key asli 2026-11-28: Gemini TTS jalan (WAV, Kore/Charon) tapi **~5 dtk per kalimat** → timeout dinaikkan ke 8/9 dtk (DECISIONS #43). Kuota gratis Gemini TTS = **10 request/hari** → suara utama kini **suara HP** (Web Speech, `pickVoice` memilih suara terbaik + jenis suara), suara AI opsional di Pengaturan (DECISIONS #44). Belum diuji di HP: nama suara terpilih di Chrome/Edge Android
 - [x] F7: `StageBar` 4 tahap + layout Terjemah (2026-11-26; tahap aktif: warna + ● + `aria-current`, ketuk = detail; Ekspresi belum aktif sampai F13; dicek 360 px)
 - [x] F7: `TranslationText` — kata tambahan penerjemah digaris bawah (`addedWords.ts`, Mode A dan B) (2026-11-30, DECISIONS #46)
-- [ ] F7: `EmotionBadge` — ditunda bersama ekspresi wajah (DECISIONS #39)
+- [x] F7: `EmotionBadge` — kotak wajah + label emosi digambar di kanvas kamera (`drawFaceBox`), Terjemah + Percakapan (2026-11-30, #47)
 - [x] F11 sebagian: pilihan suara Perempuan/Laki-laki (`settingsStore.voice`) + sumber suara HP/AI (`speechProvider`) + nama suara HP terpilih di Pengaturan (2026-11-28)
 - [x] F8 Percakapan: isyarat → kalimat bersuara + bubble, mikrofon tahan-untuk-bicara (`stt.ts`, id-ID), riwayat sesi + Hapus riwayat; pipeline isyarat dibagi lewat `useSignTranslation` (2026-11-30, DECISIONS #46). Dicek di 360 px (headless). **Belum diuji di HP:** STT di Chrome Android, izin mikrofon ditolak, offline
 - [x] F11: ambang keyakinan 0,5–0,95 (slider, dipakai segmenter + petunjuk) (2026-11-30). Provider/suara/mode penerjemah sudah ada sebelumnya
-- [ ] F11 sisa: ekspresi on/off + kalibrasi wajah netral (ditunda, #39). Tidak dibuat: tangan dominan (fitur tidak memakai handedness), mode gelap (aplikasi selalu gelap)
+- [x] F11: sakelar Ekspresi wajah + kalibrasi wajah netral 2 dtk (Terjemah › ketuk tahap Ekspresi; hapus di Pengaturan) (2026-11-30, #47). Tidak dibuat: tangan dominan (fitur tidak memakai handedness), mode gelap (aplikasi selalu gelap). **Belum diuji di HP:** label emosi ≤ 0,5 dtk, alis naik → `?`, FPS tangan + wajah
 - [ ] Optimasi ≥ 15 FPS dengan tangan + wajah aktif — sebagian (2026-11-30, DECISIONS #45): laju deteksi 20 fps / 5 fps tanpa tangan, berhenti saat tab tersembunyi, ms klasifikasi di Mode debug. Sisa: ukur di HP (FPS menit ke-1 vs ke-5) dan isi tabel metrik
 - [ ] (Opsional) F9 Belajar
 
