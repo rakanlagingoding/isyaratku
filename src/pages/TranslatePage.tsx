@@ -97,7 +97,13 @@ export default function TranslatePage() {
           face={faceEnabled}
           faceLabel={emotion ? EMOTION_LABELS[emotion] : ''}
         />
-        <SignOverlay threshold={sign.threshold} classifyMs={sign.classifyMs} mock={sign.mock} />
+        <SignOverlay
+          threshold={sign.threshold}
+          classifyMs={sign.classifyMs}
+          mock={sign.mock}
+          latency={sign.latency}
+          speed={sign.speed}
+        />
         {sign.calibration === 'running' && (
           <p
             role="status"

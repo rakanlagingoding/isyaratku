@@ -28,14 +28,14 @@ const STT_ERROR_TEXT: Record<SttError, string> = {
 export default function ConversationPage() {
   const addMessage = useChatStore((s) => s.add);
   const onSentence = useCallback((text: string) => addMessage('signer', text), [addMessage]);
-  const sign = useSignTranslation({ onSentence });
+  const [listening, setListening] = useState(false);
+  const sign = useSignTranslation({ onSentence, muted: listening });
   const { running, mode, wordBuffer, sentence, sentenceGlosses, emotion, setMode } =
     useSessionStore();
   const faceEnabled = useSettingsStore((s) => s.faceEnabled);
   const messages = useChatStore((s) => s.messages);
   const clearHistory = useChatStore((s) => s.clear);
   const [micOk] = useState(() => isListeningSupported());
-  const [listening, setListening] = useState(false);
   const [partial, setPartial] = useState('');
   const [sttError, setSttError] = useState<SttError | null>(null);
 
@@ -43,6 +43,7 @@ export default function ConversationPage() {
 
   const startMic = () => {
     stopSpeaking(); // the phone's own voice must not be picked up by the microphone
+    useSessionStore.getState().setSpeaking(false); // a stopped sentence fires no onEnd
     setSttError(null);
     setPartial('');
     const started = startListening(setPartial, (text) => addMessage('speaker', text), {
@@ -65,7 +66,13 @@ export default function ConversationPage() {
           face={faceEnabled}
           faceLabel={emotion ? EMOTION_LABELS[emotion] : ''}
         />
-        <SignOverlay threshold={sign.threshold} classifyMs={sign.classifyMs} mock={sign.mock} />
+        <SignOverlay
+          threshold={sign.threshold}
+          classifyMs={sign.classifyMs}
+          mock={sign.mock}
+          latency={sign.latency}
+          speed={sign.speed}
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">

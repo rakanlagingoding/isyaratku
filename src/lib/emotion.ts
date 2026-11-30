@@ -25,6 +25,8 @@ export type FaceBaseline = Readonly<Record<string, number>>;
 export const MIN_CALIBRATION_SAMPLES = 5;
 /** "Kalibrasi wajah netral" looks at the face this long (PRD F13: 2 seconds). */
 export const CALIBRATION_MS = 2000;
+/** Longest wait when 2 s gave too few face samples (no hand in view = slow detection, #45). */
+export const CALIBRATION_MAX_MS = 6000;
 /** Blendshapes the rules read; calibration and normalization only touch these. */
 const RULE_NAMES = [...new Set(Object.values(RULES).flatMap((r) => r.avg))];
 

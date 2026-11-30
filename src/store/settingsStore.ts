@@ -16,7 +16,7 @@ type SettingsState = {
   /** TTS voice (PRD F11); /api/tts maps it to a Gemini or Azure voice. */
   voice: VoiceGender;
   setVoice: (voice: VoiceGender) => void;
-  /** 'webspeech' = phone voice, instant (default); 'ai' = /api/tts, ~5 s, small free quota (DECISIONS #44). */
+  /** 'ai' = /api/tts, ~5 s, small free quota (default, DECISIONS #52); 'webspeech' = phone voice, instant. */
   speechProvider: SpeechProvider;
   setSpeechProvider: (speechProvider: SpeechProvider) => void;
   /** Minimum model confidence for a letter/sign to count (PRD F4 default 0.8, F11 range 0.5–0.95). */
@@ -43,7 +43,7 @@ export const useSettingsStore = create<SettingsState>()(
       setTranslator: (translator) => set({ translator }),
       voice: 'perempuan',
       setVoice: (voice) => set({ voice }),
-      speechProvider: 'webspeech',
+      speechProvider: 'ai',
       setSpeechProvider: (speechProvider) => set({ speechProvider }),
       threshold: THRESHOLD_DEFAULT,
       setThreshold: (threshold) =>
@@ -57,6 +57,12 @@ export const useSettingsStore = create<SettingsState>()(
       faceBaseline: null,
       setFaceBaseline: (faceBaseline) => set({ faceBaseline }),
     }),
-    { name: 'isyaratku-settings', version: 1 },
+    {
+      name: 'isyaratku-settings',
+      version: 2,
+      // v2: the AI voice became the default (DECISIONS #52); older saves move to it once.
+      migrate: (saved, version) =>
+        (version < 2 ? { ...(saved as object), speechProvider: 'ai' } : saved) as SettingsState,
+    },
   ),
 );

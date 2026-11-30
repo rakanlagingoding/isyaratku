@@ -15,6 +15,8 @@ export type ToWorker =
    */
   | { type: 'init'; preferred: Delegate | null; face: boolean }
   | { type: 'frame'; bitmap: ImageBitmap; timestamp: number }
+  /** Run the face every `n` detections (slow phone, PRD §10). */
+  | { type: 'faceEvery'; n: number }
   | { type: 'close' };
 
 export type FromWorker =

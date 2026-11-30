@@ -20,6 +20,12 @@ export const DEFAULT_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
   height: { ideal: 480 },
 };
 
+/** Lower resolution for a slow phone (PRD §10); same 4:3 shape, so features are unchanged. */
+export const LOW_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 480 },
+  height: { ideal: 360 },
+};
+
 /** Map a getUserMedia failure to a small set of cases the UI can explain. */
 export function classifyCameraError(err: unknown): CameraErrorKind {
   if (err instanceof CameraError) return err.kind;

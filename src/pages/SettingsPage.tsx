@@ -77,8 +77,8 @@ export default function SettingsPage() {
         ))}
         {(
           [
-            ['webspeech', 'Suara HP — langsung, bisa offline'],
             ['ai', 'Suara AI — lebih natural, ±5 detik, maks 10 kalimat/hari'],
+            ['webspeech', 'Suara HP — langsung, bisa offline'],
           ] as const
         ).map(([value, label]) => (
           <label key={value} className="flex min-h-12 items-center gap-3 text-base text-slate-200">

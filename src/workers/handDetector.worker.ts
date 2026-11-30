@@ -51,6 +51,8 @@ let landmarker: HandLandmarker | null = null;
 /** Optional (F13): if it fails to load, hands keep working without expressions. */
 let face: FaceLandmarker | null = null;
 let frameCount = 0;
+/** Face cadence; raised by the main thread on a slow phone (PRD §10, `faceEvery`). */
+let faceEveryN: number = emotionConfig.runEveryNFrames;
 let frameWaiter: ((frame: FrameMsg) => void) | null = null;
 let closed = false;
 /** When the first calibration frame arrived; calibration time excludes waiting for the camera. */
@@ -189,7 +191,7 @@ type FaceResult = { blendshapes: Record<string, number> | null; faceBox: FaceBox
 
 /** Face every N frames (PRD F13) to keep the frame rate; a face error never drops the hand result. */
 function detectFace(frame: FrameMsg): FaceResult | undefined {
-  if (!face || frameCount % emotionConfig.runEveryNFrames !== 0) return undefined;
+  if (!face || frameCount % faceEveryN !== 0) return undefined;
   try {
     const result = face.detectForVideo(frame.bitmap, frame.timestamp);
     const categories = result.faceBlendshapes[0]?.categories;
@@ -252,6 +254,9 @@ scope.onmessage = (event) => {
         msg.bitmap.close();
         post({ type: 'skipped' });
       }
+      break;
+    case 'faceEvery':
+      faceEveryN = msg.n;
       break;
     case 'close':
       closed = true;

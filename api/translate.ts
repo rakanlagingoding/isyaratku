@@ -20,7 +20,8 @@ export type TranslateDeps = {
 };
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
+// Alias, not a pinned version: 3.1-flash-lite (free tier) took 2-5 s and timed out often (DECISIONS #50).
+const DEFAULT_MODEL = 'gemini-flash-lite-latest';
 const RATE_LIMIT = 30; // requests per IP per window (PRD §10)
 const RATE_WINDOW_MS = 60_000;
 

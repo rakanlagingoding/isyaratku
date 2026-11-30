@@ -1,9 +1,9 @@
 // Text-to-speech (PRD F6). Pure TypeScript, no React.
-// Two sources, chosen in Settings (DECISIONS #44):
-// - 'webspeech' (default): the phone's own voices, instant and offline; the best Indonesian voice is
-//   picked by name (e.g. Edge's free "Microsoft Gadis Online (Natural)").
-// - 'ai': /api/tts (Gemini or Azure; the server holds the key). Falls back to Web Speech when offline,
-//   when /api/tts fails or is not configured, or after AI_VOICE_TIMEOUT_MS.
+// Two sources, chosen in Settings (DECISIONS #52):
+// - 'ai' (default): /api/tts (Gemini or Azure; the server holds the key). Falls back to Web Speech
+//   when offline, when /api/tts fails, is not configured or out of quota, or after AI_VOICE_TIMEOUT_MS.
+// - 'webspeech': the phone's own voices, instant and offline; the best Indonesian voice is picked by
+//   name (e.g. Edge's free "Microsoft Gadis Online (Natural)").
 
 import prosody from '../data/prosody.json';
 import type { Emotion, VoiceGender } from '../types';
@@ -22,7 +22,7 @@ export type SpeechEnv = {
   audio?: AudioLike;
   objectUrl?: { create: (blob: Blob) => string; revoke: (url: string) => void };
   online?: () => boolean;
-  state?: { azureOff: boolean; pending?: AbortController; url?: string };
+  state?: { azureOff: boolean; pausedUntil?: number; pending?: AbortController; url?: string };
 };
 
 export type SpeakOptions = {
@@ -33,10 +33,14 @@ export type SpeakOptions = {
   voice?: VoiceGender;
   /** Called when the speech finishes or fails (drives the "Suara" stage). Not called when stopped. */
   onEnd?: () => void;
+  /** Called when sound actually starts (end-of-sign -> voice latency, PRD §2). */
+  onStart?: () => void;
 };
 
 // Longer than the server's default TTS_TIMEOUT_MS (8 s): Gemini TTS measured ~5 s per sentence (DECISIONS #43).
 export const AI_VOICE_TIMEOUT_MS = 9000;
+/** After a 429 (free quota or rate limit), use the phone voice this long before trying AI again. */
+const AI_QUOTA_PAUSE_MS = 60_000;
 
 // 1-sample silent WAV, played from a tap to unlock the audio element on iOS.
 const SILENT_WAV =
@@ -120,6 +124,7 @@ function speakWebSpeech(text: string, emotion: Emotion, opts: SpeakOptions, env:
   const voice = pickVoice(synth.getVoices(), opts.voice);
   if (voice) utterance.voice = voice;
   if (opts.onEnd) utterance.onend = utterance.onerror = opts.onEnd;
+  if (opts.onStart) utterance.onstart = opts.onStart;
   synth.speak(utterance);
   return true;
 }
@@ -144,6 +149,7 @@ async function speakAzure(text: string, emotion: Emotion, opts: SpeakOptions, en
     });
     // 503 = no key on the server: skip Azure for the rest of the session.
     if (res.status === 503) state.azureOff = true;
+    if (res.status === 429) state.pausedUntil = Date.now() + AI_QUOTA_PAUSE_MS;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const url = objectUrl.create(await res.blob());
     clearTimeout(timer);
@@ -155,6 +161,7 @@ async function speakAzure(text: string, emotion: Emotion, opts: SpeakOptions, en
     };
     audio.src = url;
     await audio.play();
+    opts.onStart?.();
     if (state.pending === controller) state.pending = undefined;
   } catch (err) {
     clearTimeout(timer);
@@ -190,6 +197,7 @@ export function speak(
     opts.provider !== 'webspeech' &&
     hasAzure(env) &&
     !env.state?.azureOff &&
+    Date.now() >= (env.state?.pausedUntil ?? 0) &&
     (env.online?.() ?? true);
   if (useAzure) {
     void speakAzure(text, emotion, opts, env);

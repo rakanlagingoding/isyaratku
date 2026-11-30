@@ -134,6 +134,14 @@ describe('speak onEnd', () => {
     u.onerror();
     expect(ended).toBe(2);
   });
+
+  it('calls onStart when the utterance starts', () => {
+    const { env, spoken } = fakeEnv();
+    let started = 0;
+    speak('Rakan', { onStart: () => started++ }, env);
+    (spoken[0] as unknown as { onstart: () => void }).onstart();
+    expect(started).toBe(1);
+  });
 });
 
 describe('stopSpeaking', () => {
@@ -185,8 +193,11 @@ describe('speak with Azure', () => {
   it('plays the Azure MP3 and sends only text, emotion and voice', async () => {
     const { env, audio, synth, fetchSpy, objectUrl } = azureEnv(mp3);
     let ended = 0;
-    expect(speak('Halo', { emotion: 'senang', onEnd: () => ended++ }, env)).toBe(true);
+    let started = 0;
+    const opts = { emotion: 'senang' as const, onEnd: () => ended++, onStart: () => started++ };
+    expect(speak('Halo', opts, env)).toBe(true);
     await flush();
+    expect(started).toBe(1);
     expect(audio.src).toBe('blob:1');
     expect(audio.play).toHaveBeenCalled();
     expect(synth.speak).not.toHaveBeenCalled();
@@ -254,6 +265,22 @@ describe('speak with Azure', () => {
     speak('Dua', {}, env);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(spoken.map((u) => u.text)).toEqual(['Satu', 'Dua']);
+  });
+
+  it('pauses the AI voice for a minute after a 429 (quota), then tries again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { env, synth, fetchSpy } = azureEnv(() =>
+      Promise.resolve(new Response('', { status: 429 })),
+    );
+    speak('satu', {}, env);
+    await flush();
+    speak('dua', {}, env);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(synth.speak).toHaveBeenCalledTimes(2); // both sentences were still spoken
+    vi.advanceTimersByTime(60_001);
+    speak('tiga', {}, env);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 
   it('uses Web Speech directly when offline or when asked to', () => {

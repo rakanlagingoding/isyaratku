@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { FpsMeter } from './fps';
+import { FpsMeter, MinuteFps } from './fps';
+
+describe('MinuteFps', () => {
+  it('averages samples per minute since start', () => {
+    const m = new MinuteFps(1000);
+    m.add(1000, 20);
+    m.add(30_000, 10);
+    m.add(1000 + 4 * 60_000 + 5, 12); // minute 5
+    expect(m.average(1)).toBe(15);
+    expect(m.average(2)).toBeNull();
+    expect(m.average(5)).toBe(12);
+  });
+});
 
 describe('FpsMeter', () => {
   it('reports frames in the last second', () => {
