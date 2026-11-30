@@ -6,6 +6,7 @@ import {
   stopStream,
   type CameraErrorKind,
 } from '../lib/camera';
+import { detectIntervalMs } from '../lib/detectRate';
 import { drawHands, handCount, toHandFrame } from '../lib/landmarks';
 import { FpsMeter } from '../lib/fps';
 import { webglRendererName } from '../lib/delegate';
@@ -24,6 +25,8 @@ type DebugStats = {
   delegate: string;
   resolution: string;
   loadInfo: string;
+  /** Frame rate the detector is fed at now: active or idle (DECISIONS #45). */
+  targetFps: number;
 };
 
 type Props = {
@@ -59,12 +62,14 @@ export default function CameraView({ onFrame, onFace }: Props) {
     WORKER_SUPPORTED ? 'unknown' : 'unsupported',
   );
   const [attempt, setAttempt] = useState(0);
+  const [errorDetail, setErrorDetail] = useState('');
   const [stats, setStats] = useState<DebugStats>({
     fps: 0,
     detectMs: 0,
     delegate: '-',
     resolution: '-',
     loadInfo: '',
+    targetFps: 0,
   });
   const [hands, setHands] = useState(0);
   const debug = useSettingsStore((s) => s.debug);
@@ -92,10 +97,11 @@ export default function CameraView({ onFrame, onFace }: Props) {
         cameraReady && detectorReady ? 'running' : cameraReady ? 'loading-model' : 'starting',
       );
     };
-    const fail = (kind: CameraErrorKind | 'model') => {
+    const fail = (kind: CameraErrorKind | 'model', detail = '') => {
       if (cancelled) return;
       failed = true;
       setErrorKind(kind);
+      setErrorDetail(detail);
       setStatus('error');
     };
 
@@ -103,6 +109,8 @@ export default function CameraView({ onFrame, onFace }: Props) {
     let acceptingFrames = false; // worker asked for frames (calibrating or ready)
     let frameInFlight = false; // at most one frame at a time -> always the newest frame
     let lastVideoTime = -1;
+    let lastSentAt = -Infinity;
+    let lastHandAt = 0; // reset when the detector is ready, so the first seconds are not idle
 
     // Rendering state.
     const smoother = new HandSmoother();
@@ -148,7 +156,15 @@ export default function CameraView({ onFrame, onFace }: Props) {
       const canvas = canvasRef.current;
       if (!video || !canvas || video.readyState < 2) return;
 
-      if (acceptingFrames && !frameInFlight && video.currentTime !== lastVideoTime) {
+      // Calibration is a benchmark: unthrottled. After that, rate-limit (DECISIONS #45).
+      const interval = detectorReady ? detectIntervalMs(lastHandAt, now) : 0;
+      if (
+        acceptingFrames &&
+        !frameInFlight &&
+        video.currentTime !== lastVideoTime &&
+        now - lastSentAt >= interval
+      ) {
+        lastSentAt = now;
         sendFrame(video);
       }
 
@@ -182,6 +198,7 @@ export default function CameraView({ onFrame, onFace }: Props) {
           frameInFlight = false;
           acceptingFrames = true;
           detectorReady = true;
+          lastHandAt = performance.now();
           if (!msg.cached) saveCachedDelegate(cacheKey, msg.delegate);
           const { GPU, CPU } = msg.benchmarkMs;
           if (msg.cached) {
@@ -212,6 +229,8 @@ export default function CameraView({ onFrame, onFace }: Props) {
           }
           const frame = smoother.apply(toHandFrame(msg, msg.timestamp));
           target = frame;
+          const handsNow = handCount(frame);
+          if (handsNow > 0) lastHandAt = msg.timestamp;
           const v = videoRef.current;
           const aspect = v && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
           onFrameRef.current?.(frame, aspect);
@@ -223,8 +242,9 @@ export default function CameraView({ onFrame, onFace }: Props) {
             // Throttle React updates; the canvas itself is drawn every display frame.
             lastUiUpdate = msg.timestamp;
             const video = videoRef.current;
-            setHands(handCount(frame));
+            setHands(handsNow);
             setStats({
+              targetFps: Math.round(1000 / detectIntervalMs(lastHandAt, msg.timestamp)),
               fps,
               detectMs: detectMsAvg,
               delegate: delegateText,
@@ -235,13 +255,13 @@ export default function CameraView({ onFrame, onFace }: Props) {
           break;
         }
         case 'error':
-          fail('model');
+          fail('model', msg.message);
           break;
       }
     };
     worker.onerror = (event) => {
       console.error('Hand detector worker crashed', event);
-      fail('model');
+      fail('model', `worker: ${event.message || 'gagal dijalankan'}`);
     };
     const init: ToWorker = { type: 'init', preferred: loadCachedDelegate(cacheKey) };
     worker.postMessage(init);
@@ -269,8 +289,19 @@ export default function CameraView({ onFrame, onFace }: Props) {
 
     void startCamera();
 
+    // Hidden tab / locked screen: stop detecting and mute the camera; keep worker and model loaded
+    // so coming back is instant (DECISIONS #45).
+    const onVisibility = () => {
+      const hidden = document.visibilityState === 'hidden';
+      stream?.getVideoTracks().forEach((t) => (t.enabled = !hidden));
+      cancelAnimationFrame(rafId);
+      if (!hidden && cameraReady && !cancelled) rafId = requestAnimationFrame(loop);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       cancelAnimationFrame(rafId);
       stopStream(stream);
       const close: ToWorker = { type: 'close' };
@@ -308,7 +339,9 @@ export default function CameraView({ onFrame, onFace }: Props) {
 
       {debug && status === 'running' && (
         <div className="absolute top-3 right-3 rounded bg-black/70 px-2 py-1 text-right font-mono text-sm leading-tight text-lime-300">
-          <div>{stats.fps.toFixed(0)} FPS deteksi</div>
+          <div>
+            {stats.fps.toFixed(0)} FPS deteksi (target {stats.targetFps})
+          </div>
           <div>deteksi {stats.detectMs.toFixed(0)} ms</div>
           <div>{stats.delegate}</div>
           <div>{stats.resolution}</div>
@@ -337,6 +370,10 @@ export default function CameraView({ onFrame, onFace }: Props) {
           className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-900 p-6 text-center"
         >
           <p className="text-lg text-white">{errorText}</p>
+          {/* Technical cause, so a phone user can report it (no console on iOS without a Mac). */}
+          {errorDetail && (
+            <p className="max-w-full font-mono text-sm break-words text-slate-400">{errorDetail}</p>
+          )}
           <button
             type="button"
             onClick={() => {
