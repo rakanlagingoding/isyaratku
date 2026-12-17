@@ -64,6 +64,72 @@ describe('api/translate', () => {
     expect((await nonsense(post({ glosses: ['SAYA'] }))).status).toBe(502);
   });
 
+  describe('backup when Gemini is slow or fails', () => {
+    const groqReply = (sentence: string) =>
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sentence }) } }] }),
+      );
+    const withGroq = { ...env, GROQ_API_KEY: 'groq-key' };
+    const isGroq = (url: unknown) => String(url).includes('api.groq.com');
+    /** Like a real fetch that never answers: rejects only when aborted. */
+    const hang = (init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        const abort = () => reject(new Error('aborted'));
+        if (init?.signal?.aborted) abort();
+        init?.signal?.addEventListener('abort', abort);
+      });
+
+    it('does not call Groq while Gemini answers', async () => {
+      const fetchImpl = vi.fn(() => Promise.resolve(geminiReply('Saya.')));
+      const handle = createTranslateHandler({ env: withGroq, fetchImpl });
+      expect((await handle(post({ glosses: ['SAYA'] }))).status).toBe(200);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks Groq at once when Gemini fails', async () => {
+      const fetchImpl = vi.fn((url: unknown) =>
+        Promise.resolve(isGroq(url) ? groqReply('Saya.') : new Response('', { status: 503 })),
+      );
+      const handle = createTranslateHandler({ env: withGroq, fetchImpl });
+      const started = Date.now();
+      const res = await handle(post({ glosses: ['SAYA'] }));
+      expect(await res.json()).toEqual({ sentence: 'Saya.' });
+      expect(Date.now() - started).toBeLessThan(1000);
+      const [, init] = fetchImpl.mock.calls[1] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>).authorization).toBe('Bearer groq-key');
+    });
+
+    it('asks Groq when Gemini is slow and cancels Gemini', async () => {
+      let geminiSignal: AbortSignal | null | undefined;
+      const handle = createTranslateHandler({
+        env: withGroq,
+        fetchImpl: (url, init) => {
+          if (isGroq(url)) return Promise.resolve(groqReply('Saya.'));
+          geminiSignal = init?.signal;
+          return hang(init);
+        },
+      });
+      expect((await handle(post({ glosses: ['SAYA'] }))).status).toBe(200);
+      expect(geminiSignal?.aborted).toBe(true);
+    });
+
+    it('works with only a Groq key', async () => {
+      const handle = createTranslateHandler({
+        env: { GROQ_API_KEY: 'groq-key' },
+        fetchImpl: () => Promise.resolve(groqReply('Saya.')),
+      });
+      expect((await handle(post({ glosses: ['SAYA'] }))).status).toBe(200);
+    });
+
+    it('gives up at LLM_TIMEOUT_MS when both hang', async () => {
+      const handle = createTranslateHandler({
+        env: { ...withGroq, LLM_TIMEOUT_MS: '50' },
+        fetchImpl: (_, init) => hang(init),
+      });
+      expect((await handle(post({ glosses: ['SAYA'] }))).status).toBe(502);
+    });
+  });
+
   it('limits each IP to 30 requests per minute', async () => {
     let t = 0;
     const handle = createTranslateHandler({

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import corpus from '../../../eval/gloss_pairs.json';
-import { FEW_SHOT, buildGeminiRequest, parseGeminiResponse, validateTranslateInput } from './llm';
+import {
+  FEW_SHOT,
+  buildGeminiRequest,
+  buildGroqRequest,
+  parseGeminiResponse,
+  parseGroqResponse,
+  validateTranslateInput,
+} from './llm';
 
 describe('validateTranslateInput', () => {
   it('accepts camera glosses, text-only glosses and fingerspelled words', () => {
@@ -42,6 +49,27 @@ describe('buildGeminiRequest', () => {
   it('few-shot examples only use glosses the app can produce', () => {
     for (const ex of FEW_SHOT)
       expect(() => validateTranslateInput({ glosses: ex.glosses })).not.toThrow();
+  });
+});
+
+describe('Groq backup', () => {
+  it('sends the same glosses and face signal', () => {
+    const body = buildGroqRequest(
+      { glosses: ['KAMU', 'MAKAN', 'SUDAH'], emotion: 'netral', isQuestion: true },
+      'm',
+    );
+    expect(body.messages[0]?.role).toBe('system');
+    expect(body.messages.at(-1)?.content).toBe(
+      'Gloss: KAMU MAKAN SUDAH\nisQuestion: true\nemosi: netral',
+    );
+  });
+
+  it('reads the sentence and rejects empty or malformed answers', () => {
+    const reply = (content: string | null) => ({ choices: [{ message: { content } }] });
+    expect(parseGroqResponse(reply('{"sentence":"Halo."}'))).toBe('Halo.');
+    expect(() => parseGroqResponse(reply(null))).toThrow();
+    expect(() => parseGroqResponse(reply('Halo.'))).toThrow();
+    expect(() => parseGroqResponse({})).toThrow();
   });
 });
 
