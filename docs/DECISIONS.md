@@ -514,11 +514,13 @@ salah, butuh GPU ≥ 24 GB, dan 31 dari 63 kata tidak punya video. Avatar dibuat
 - **Belum dibuat dari F9:** abjad, deskripsi teks cara memperagakan, mode latihan.
 
 ### #56 — 2026-12-17 — `api/` siap dijalankan Vercel
-**Disetujui pemilik** (persiapan saja; deploy #18 menunggu login dan pengisian key oleh pemilik). **Alasan:** URL tetap untuk
+**Disetujui pemilik** (menggantikan penundaan #18). **Alasan:** URL tetap untuk
 uji HP. DNS Cloudflare quick tunnel baru terbit setelah lebih dari 2 menit pada 2026-12-17, dan URL-nya berganti tiap kali.
 - **Bug terbukti:** kedua fungsi gagal dimuat di Node ESM (`ERR_MODULE_NOT_FOUND`, `ERR_IMPORT_ATTRIBUTE_MISSING`). Impor relatif
   di `api/` dan `src/lib/translator/llm.ts` kini berekstensi `.js`, impor JSON memakai `with { type: 'json' }`.
 - **Pengaman:** `tsconfig.api.json` (`nodenext`) ikut `tsc -b`, jadi impor yang salah menggagalkan `npm run build`.
 - **`.vercelignore`:** `api/*.test.ts` dikecualikan, karena Vercel menjadikannya endpoint publik.
-- **Diverifikasi:** `vercel build` lokal pada salinan repo; kedua fungsi termuat dan menjawab 503 tanpa key. Belum diuji di Vercel.
+- **Diverifikasi:** `vercel build` lokal pada salinan repo; kedua fungsi termuat dan menjawab 503 tanpa key. Lalu di deploy
+  https://isyaratku-ecru.vercel.app: halaman, model, `/api/translate`, dan `/api/tts` jalan. Belum diuji di HP.
+- **Cara deploy:** `npx vercel deploy --prod` dari laptop. Repo GitHub belum dihubungkan, jadi push tidak men-deploy otomatis.
 - **Belum dikerjakan:** header CSP + Permissions-Policy di `vercel.json`, yang ditunda sampai deploy.

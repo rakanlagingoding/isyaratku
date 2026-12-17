@@ -11,7 +11,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] ESLint + Prettier + Vitest berjalan (2026-11-19)
 - [x] Layout dasar + `BottomNav` (Terjemah, Percakapan, Belajar, Pengaturan). **Tidak ada menu Rekam** (dihapus 2026-11-21, DECISIONS #21, #28)
 - [x] F1: `CameraView` kamera depan + overlay titik tangan MediaPipe (2026-11-19; worker, One Euro, aset sendiri: DECISIONS #12–#15)
-- [ ] Deploy ke Vercel — kode siap (2026-12-17, DECISIONS #56); menunggu login Vercel dan pengisian API key oleh pemilik
+- [x] Deploy ke Vercel (2026-12-17, DECISIONS #56): https://isyaratku-ecru.vercel.app; belum diuji di HP
 - [x] Uji di HP via HTTPS lokal (`https://192.168.1.6:5173`) (2026-11-21): kamera + titik tangan tampil; deteksi terasa lambat (lihat Bug)
 - [ ] Verifikasi angka: ≥ 15 FPS, izin ditolak → pesan + "Coba lagi", label kiri/kanan (DECISIONS #10) — dibawa ke optimasi Fase 7
 
@@ -91,7 +91,9 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 ## Bug dan catatan
 
 - 2026-12-17 (diperbaiki, DECISIONS #56): `api/*.ts` gagal dimuat di Node/Vercel karena impor tanpa ekstensi dan impor JSON
-  tanpa atribut. Lolos `vercel build` lokal; belum diuji di deploy sungguhan.
+  tanpa atribut. Diuji di deploy: `/api/translate` dan `/api/tts` menjawab.
+- 2026-12-17: Mode B tidak stabil. 8 dari 19 panggilan lewat Vercel dan 4 dari 8 lewat server lokal gagal, sebagian besar
+  timeout 4 dtk dari Gemini → aplikasi jatuh ke Mode A. Bukan masalah deploy.
 - 2026-11-30 (uji iPhone 13, Chrome, build produksi lewat tunnel): FPS menit 1/5 = 17/16, deteksi 32 ms GPU, klasifikasi 4 ms → deteksi memenuhi target. Mode B sering timeout → fallback Mode A, latensi isyarat → suara rata-rata 8,2 dtk. Diperbaiki: model default `gemini-flash-lite-latest` (DECISIONS #50). Suara laki-laki tidak ada di iPhone (Web Speech id-ID hanya Damayanti). Keluhan berikutnya (kata diputuskan terlalu cepat, titik tangan tertinggal) → mode `pause` + frame 384 px (DECISIONS #51), belum diuji di HP.
 - 2026-11-30 (uji HP, iPhone): lewat `https://192.168.18.171:5173` (sertifikat self-signed) muncul "Model deteksi tangan gagal dimuat"; aset terlayani 200 dari laptop. Lewat Cloudflare tunnel (#30) **jalan**. Kesimpulan: uji iPhone pakai tunnel, bukan IP LAN. Pesan error teknis kini tampil di bawah pesan gagal (`CameraView`) untuk laporan berikutnya.
 - 2026-11-27 (uji HP kedua): masih sangat lag + suara hanya keluar lewat "Ucapkan ulang". Penyebab: GRU di TF.js 621 ms/prediksi di main thread; iOS memblokir suara yang tidak dipicu ketukan. Diperbaiki (DECISIONS #38): runner TypeScript 4,2 ms; `unlockSpeech()` saat Mulai. Perlu uji ulang di HP.
