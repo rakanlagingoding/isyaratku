@@ -529,11 +529,16 @@ uji HP. DNS Cloudflare quick tunnel baru terbit setelah lebih dari 2 menit pada 
 **Disetujui pemilik.** **Akar masalah:** risiko alias di #50 terjadi. `gemini-flash-lite-latest` kini menunjuk
 `gemini-3.5-flash-lite`, yang pada 2026-12-17 hanya menjawab < 4 dtk pada 5 dari 16 panggilan (3.1: 15 dari 22).
 - **Model dipatok** (bukan alias). `LLM_MODEL` tetap bisa menimpa.
-- **Cadangan:** jika Gemini belum menjawab dalam 1,5 dtk atau gagal, `gpt-oss-20b` (open-weight, Groq) ikut dipanggil; kalimat
+- **Cadangan:** jika Gemini belum menjawab dalam 1,5 dtk atau gagal, `gpt-oss-120b` (open-weight, Groq) ikut dipanggil; kalimat
   valid pertama dipakai, panggilan lain dibatalkan. Tanpa `GROQ_API_KEY`, cadangannya Gemini sekali lagi. `LLM_TIMEOUT_MS`
   (4 dtk) berlaku untuk keseluruhan, jadi klien (5 dtk) tetap sempat jatuh ke Mode A.
 - **Data ke Groq** sama dengan Gemini: gloss, label emosi, penanda tanya. Tanpa dependency baru.
 - **Terukur 2026-12-18 dini hari, tanpa Groq:** 20/20 berhasil, 0,5–2,6 dtk; model lama di alat uji yang sama 2/10. Beban Gemini
   berubah menurut jam, jadi ukur ulang di jam demo.
-- **Skor** (72 pasangan): semua 84,88 / 92,61 · mudah 89,05 / 94,98 · sulit 69,00 / 83,17 (BLEU / chrF).
-- **Belum diuji:** panggilan Groq sungguhan (key belum ada), termasuk kualitas kalimatnya. `npm run eval` hanya menilai Gemini.
+- **Groq diuji 2026-12-18** pada 24 pasangan (11 sulit + 13 mudah): semua berhasil, 0,4–1,8 dtk; kuota 100 permintaan/hari.
+  BLEU sulit: `120b` 63,32, `20b` 57,89, Gemini 69,00 → dipilih `120b`, Gemini tetap utama.
+- **Aturan `TULI`:** kedua model Groq tidak mengenal gloss `TULI` ("Saya menulis", "Dia marah"). Aturan "tulis Tuli" ditambahkan ke
+  prompt **hanya jika gloss memuat `TULI`**: dipasang di semua prompt, Gemini memburuk di kalimat lain (p057, p060, p063 pada
+  5 dari 5 ulangan). Sesudahnya Gemini 5/5 "Tuli", Groq 5/5 benar makna tetapi 2 kali huruf kecil.
+- **Skor** (72 pasangan, Gemini): semua 85,33 / 92,93 · mudah 89,60 / 95,38 · sulit 69,00 / 83,17 (BLEU / chrF).
+  `npm run eval` hanya menilai Gemini; Groq dinilai lengkap di Tahap 3.
