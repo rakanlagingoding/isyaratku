@@ -1,0 +1,2 @@
+# Vercel turns every file in api/ into a public function; keep the tests out.
+api/*.test.ts

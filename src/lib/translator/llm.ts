@@ -2,9 +2,9 @@
 // validation, prompt and response parsing — shared by api/translate.ts and the evaluation.
 // No API key here: the key lives only on the server (api/translate.ts reads it from the environment).
 
-import emotionConfig from '../../data/emotion.json';
-import vocab from '../../data/vocab.json';
-import type { Emotion } from '../../types';
+import emotionConfig from '../../data/emotion.json' with { type: 'json' };
+import vocab from '../../data/vocab.json' with { type: 'json' };
+import type { Emotion } from '../../types.js';
 
 export type TranslateInput = { glosses: string[]; emotion: Emotion; isQuestion: boolean };
 

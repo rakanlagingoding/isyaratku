@@ -4,10 +4,10 @@
 // an emotion label and a voice gender are accepted (CLAUDE.md). The client falls back to Web Speech
 // on any error. Runs as a Vercel function (`POST` export) and inside `vite dev`/`vite preview`.
 
-import prosody from '../src/data/prosody.json';
-import { MAX_SENTENCE_CHARS } from '../src/lib/translator/llm';
-import type { Emotion, VoiceGender } from '../src/types';
-import { clientIp, createRateLimiter } from './_rateLimit';
+import prosody from '../src/data/prosody.json' with { type: 'json' };
+import { MAX_SENTENCE_CHARS } from '../src/lib/translator/llm.js';
+import type { Emotion, VoiceGender } from '../src/types.js';
+import { clientIp, createRateLimiter } from './_rateLimit.js';
 
 type Env = Record<string, string | undefined>;
 

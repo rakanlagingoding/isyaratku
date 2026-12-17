@@ -8,8 +8,8 @@ import {
   parseGeminiResponse,
   validateTranslateInput,
   type TranslateInput,
-} from '../src/lib/translator/llm';
-import { clientIp, createRateLimiter } from './_rateLimit';
+} from '../src/lib/translator/llm.js';
+import { clientIp, createRateLimiter } from './_rateLimit.js';
 
 type Env = Record<string, string | undefined>;
 
