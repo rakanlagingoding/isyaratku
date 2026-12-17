@@ -34,6 +34,13 @@ Notebook dijalankan di **Google Colab** (gratis, tanpa instalasi). Hasilnya mode
    akurasi + macro-F1 (per sumber: WL peraga 4, Mendeley, `_IDLE`).
 4. Ekstrak `signs-model.zip` ke `public/models/signs/`.
 
+## Klip avatar halaman Belajar
+
+`make_learn_avatar.py` membuat `public/learn/signs.json` (DECISIONS #55). Dijalankan di laptop, tanpa GPU; perintah dan paket
+Python ada di awal file. Perlu `mendeley.zip`, folder video WL-BISINDO, dan
+[`pose_landmarker_full.task`](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task).
+Klip yang dikomit memakai sampel 1 dan 2 tiap peraga WL-BISINDO.
+
 ## Aturan yang wajib sama dengan aplikasi
 
 - Urutan label = urutan di `src/data/vocab.json`. Jangan diubah tanpa melatih ulang.

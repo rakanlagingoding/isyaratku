@@ -35,6 +35,7 @@ describe('modelRuntimeCaching', () => {
       'isyaratku-models',
     );
     expect(ruleFor('/models/hand_landmarker.task')?.options.cacheName).toBe('isyaratku-models');
+    expect(ruleFor('/learn/signs.json')?.options.cacheName).toBe('isyaratku-models');
   });
 
   it('caches MediaPipe wasm per package version, so an upgrade never mixes old wasm with new JS', () => {

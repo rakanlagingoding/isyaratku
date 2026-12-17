@@ -29,8 +29,9 @@ export type ModelCacheRule = {
 };
 
 /**
- * - /models/*: NetworkFirst. Retrained models keep the same file names, so they must be revalidated on
- *   each load (cheap thanks to HTTP ETag/304); the cached copy is the offline fallback.
+ * - /models/*, /learn/*: NetworkFirst. Retrained models and rebuilt Belajar clips keep the same file
+ *   names, so they must be revalidated on each load (cheap thanks to HTTP ETag/304); the cached copy is
+ *   the offline fallback.
  * - /mediapipe/*: CacheFirst in a cache named after the @mediapipe/tasks-vision version, so an upgrade
  *   (new JS in the precache) never runs against old wasm.
  */
@@ -38,7 +39,7 @@ export function modelRuntimeCaching(mediapipeVersion: string): ModelCacheRule[] 
   const plugins = [{ cacheWillUpdate: keepOnlyRealFiles }];
   return [
     {
-      urlPattern: /^https?:\/\/[^/]+\/models\//,
+      urlPattern: /^https?:\/\/[^/]+\/(models|learn)\//,
       handler: 'NetworkFirst',
       options: { cacheName: 'isyaratku-models', networkTimeoutSeconds: 4, plugins },
     },
