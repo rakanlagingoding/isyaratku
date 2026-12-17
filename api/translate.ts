@@ -26,7 +26,8 @@ const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 // Pinned, not `-latest`: that alias moved to 3.5-flash-lite, which mostly exceeds 4 s (DECISIONS #57).
 const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'openai/gpt-oss-20b';
+// 20b is weaker on hard sentences at the same speed and quota (DECISIONS #57).
+const GROQ_MODEL = 'openai/gpt-oss-120b';
 const BACKUP_DELAY_MS = 1500;
 const DEFAULT_TIMEOUT_MS = 4000; // whole request, backup included; the client waits 5 s
 const RATE_LIMIT = 30; // requests per IP per window (PRD §10)

@@ -41,6 +41,14 @@ describe('buildGeminiRequest', () => {
     expect(body.generationConfig.responseMimeType).toBe('application/json');
   });
 
+  it('explains TULI only when it is in the glosses', () => {
+    const system = (glosses: string[]) =>
+      buildGeminiRequest({ glosses, emotion: 'netral', isQuestion: false }).systemInstruction
+        .parts[0]?.text;
+    expect(system(['SAYA', 'TULI'])).toContain('"Tuli"');
+    expect(system(['SAYA', 'MAKAN'])).not.toContain('Tuli');
+  });
+
   it('few-shot examples are not taken from the evaluation corpus (no leak into BLEU/chrF)', () => {
     const corpusGlosses = new Set(corpus.pairs.map((p) => p.glosses.join(' ')));
     for (const ex of FEW_SHOT) expect(corpusGlosses.has(ex.glosses.join(' '))).toBe(false);

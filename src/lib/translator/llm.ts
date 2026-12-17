@@ -65,6 +65,14 @@ const SYSTEM = [
   'Jawab hanya JSON: {"sentence": "..."}.',
 ].join(' ');
 
+// gpt-oss turned TULI into "menulis" or "marah". Sent only with TULI: in every prompt it made Gemini
+// worse on unrelated sentences (DECISIONS #57).
+const TULI_RULE =
+  ' TULI adalah identitas orang yang tidak mendengar: selalu tulis "Tuli" dengan T kapital, jangan diganti kata lain.';
+
+const systemFor = (glosses: readonly string[]) =>
+  glosses.includes('TULI') ? SYSTEM + TULI_RULE : SYSTEM;
+
 const describe = (glosses: readonly string[], isQuestion: boolean, emotion: Emotion) =>
   `Gloss: ${glosses.join(' ')}\nisQuestion: ${isQuestion}\nemosi: ${emotion}`;
 
@@ -76,7 +84,7 @@ export function buildGeminiRequest({ glosses, emotion, isQuestion }: TranslateIn
   ]);
   contents.push({ role: 'user', parts: [{ text: describe(glosses, isQuestion, emotion) }] });
   return {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: systemFor(glosses) }] },
     contents,
     generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
   };
@@ -87,7 +95,7 @@ export function buildGroqRequest({ glosses, emotion, isQuestion }: TranslateInpu
   return {
     model,
     messages: [
-      { role: 'system', content: SYSTEM },
+      { role: 'system', content: systemFor(glosses) },
       ...FEW_SHOT.flatMap((ex) => [
         { role: 'user', content: describe(ex.glosses, ex.isQuestion, 'netral') },
         { role: 'assistant', content: JSON.stringify({ sentence: ex.sentence }) },
