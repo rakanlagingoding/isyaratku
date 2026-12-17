@@ -82,7 +82,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 | Akurasi abjad | ≥ 90% | 93,5% (split uji Kaggle, 93 sampel, 3–4/huruf; peraga bisa sama dengan data latih) | 2026-11-21 |
 | Akurasi kata | ≥ 80% | 92,7% (macro-F1 0,896; uji 1009 sampel WL-BISINDO + Mendeley; BERANGKAT 0,00) | 2026-11-27 |
 | BLEU / chrF Mode A | – | semua 89,83 / 94,46 · mudah 100 / 100 · sulit 45,37 / 72,01 (72 pasangan) | 2026-11-26 |
-| BLEU / chrF Mode B | > Mode A | semua 84,88 / 92,61 · mudah 89,05 / 94,98 · **sulit 69,00 / 83,17** (Gemini `gemini-3.1-flash-lite`, 72 pasangan). Secara keseluruhan B **belum** melampaui A: referensi kalimat mudah sama persis dengan keluaran aturan; B menang jauh di kalimat sulit. Angka `gemini-3.5-flash-lite` (1 Des): 85,99 / 92,23 | 2026-12-18 |
+| BLEU / chrF Mode B | > Mode A | semua 84,88 / 92,61 · mudah 89,05 / 94,98 · **sulit 69,00 / 83,17** (Gemini `gemini-3.1-flash-lite`, 72 pasangan). Secara keseluruhan B **belum** melampaui A: referensi kalimat mudah sama persis dengan keluaran aturan; B menang jauh di kalimat sulit. Angka alias `gemini-flash-lite-latest` (1 Des): 85,99 / 92,23 | 2026-12-18 |
 | FPS di HP | ≥ 15 | iPhone 13 (Chrome): menit 1 = 17, menit 5 = 16; deteksi 32 ms GPU, klasifikasi 4 ms (sebelum #51) | 2026-11-30 |
 | Latensi isyarat → suara | ≤ 2 dtk | – | – |
 | Deteksi kalimat tanya dari wajah | ≥ 80% benar | – | – |
