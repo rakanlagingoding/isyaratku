@@ -524,3 +524,16 @@ uji HP. DNS Cloudflare quick tunnel baru terbit setelah lebih dari 2 menit pada 
   https://isyaratku-ecru.vercel.app: halaman, model, `/api/translate`, dan `/api/tts` jalan. Belum diuji di HP.
 - **Cara deploy:** `npx vercel deploy --prod` dari laptop. Repo GitHub belum dihubungkan, jadi push tidak men-deploy otomatis.
 - **Belum dikerjakan:** header CSP + Permissions-Policy di `vercel.json`, yang ditunda sampai deploy.
+
+### #57 — 2026-12-18 — Mode B: `gemini-3.1-flash-lite` + panggilan cadangan (mengganti model #50)
+**Disetujui pemilik.** **Akar masalah:** risiko alias di #50 terjadi. `gemini-flash-lite-latest` kini menunjuk
+`gemini-3.5-flash-lite`, yang pada 2026-12-17 hanya menjawab < 4 dtk pada 5 dari 16 panggilan (3.1: 15 dari 22).
+- **Model dipatok** (bukan alias). `LLM_MODEL` tetap bisa menimpa.
+- **Cadangan:** jika Gemini belum menjawab dalam 1,5 dtk atau gagal, `gpt-oss-20b` (open-weight, Groq) ikut dipanggil; kalimat
+  valid pertama dipakai, panggilan lain dibatalkan. Tanpa `GROQ_API_KEY`, cadangannya Gemini sekali lagi. `LLM_TIMEOUT_MS`
+  (4 dtk) berlaku untuk keseluruhan, jadi klien (5 dtk) tetap sempat jatuh ke Mode A.
+- **Data ke Groq** sama dengan Gemini: gloss, label emosi, penanda tanya. Tanpa dependency baru.
+- **Terukur 2026-12-18 dini hari, tanpa Groq:** 20/20 berhasil, 0,5–2,6 dtk; model lama di alat uji yang sama 2/10. Beban Gemini
+  berubah menurut jam, jadi ukur ulang di jam demo.
+- **Skor** (72 pasangan): semua 84,88 / 92,61 · mudah 89,05 / 94,98 · sulit 69,00 / 83,17 (BLEU / chrF).
+- **Belum diuji:** panggilan Groq sungguhan (key belum ada), termasuk kualitas kalimatnya. `npm run eval` hanya menilai Gemini.

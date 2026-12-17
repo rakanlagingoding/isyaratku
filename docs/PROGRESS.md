@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-12-17 (`api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
+**Terakhir diperbarui:** 2026-12-18 (Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -82,7 +82,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 | Akurasi abjad | ≥ 90% | 93,5% (split uji Kaggle, 93 sampel, 3–4/huruf; peraga bisa sama dengan data latih) | 2026-11-21 |
 | Akurasi kata | ≥ 80% | 92,7% (macro-F1 0,896; uji 1009 sampel WL-BISINDO + Mendeley; BERANGKAT 0,00) | 2026-11-27 |
 | BLEU / chrF Mode A | – | semua 89,83 / 94,46 · mudah 100 / 100 · sulit 45,37 / 72,01 (72 pasangan) | 2026-11-26 |
-| BLEU / chrF Mode B | > Mode A | semua 85,99 / 92,23 · mudah 91,00 / 95,03 · **sulit 66,00 / 81,03** (Gemini `gemini-flash-lite-latest`, 72 pasangan). Secara keseluruhan B **belum** melampaui A: referensi kalimat mudah sama persis dengan keluaran aturan; B menang jauh di kalimat sulit. Angka lama `gemini-3.1-flash-lite`: 84,88 / 92,57 | 2026-12-01 |
+| BLEU / chrF Mode B | > Mode A | semua 84,88 / 92,61 · mudah 89,05 / 94,98 · **sulit 69,00 / 83,17** (Gemini `gemini-3.1-flash-lite`, 72 pasangan). Secara keseluruhan B **belum** melampaui A: referensi kalimat mudah sama persis dengan keluaran aturan; B menang jauh di kalimat sulit. Angka `gemini-3.5-flash-lite` (1 Des): 85,99 / 92,23 | 2026-12-18 |
 | FPS di HP | ≥ 15 | iPhone 13 (Chrome): menit 1 = 17, menit 5 = 16; deteksi 32 ms GPU, klasifikasi 4 ms (sebelum #51) | 2026-11-30 |
 | Latensi isyarat → suara | ≤ 2 dtk | – | – |
 | Deteksi kalimat tanya dari wajah | ≥ 80% benar | – | – |
@@ -93,7 +93,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - 2026-12-17 (diperbaiki, DECISIONS #56): `api/*.ts` gagal dimuat di Node/Vercel karena impor tanpa ekstensi dan impor JSON
   tanpa atribut. Diuji di deploy: `/api/translate` dan `/api/tts` menjawab.
 - 2026-12-17: Mode B tidak stabil. 8 dari 19 panggilan lewat Vercel dan 4 dari 8 lewat server lokal gagal, sebagian besar
-  timeout 4 dtk dari Gemini → aplikasi jatuh ke Mode A. Bukan masalah deploy.
+  timeout 4 dtk dari Gemini → aplikasi jatuh ke Mode A. Bukan masalah deploy. Diperbaiki 2026-12-18 (DECISIONS #57).
 - 2026-11-30 (uji iPhone 13, Chrome, build produksi lewat tunnel): FPS menit 1/5 = 17/16, deteksi 32 ms GPU, klasifikasi 4 ms → deteksi memenuhi target. Mode B sering timeout → fallback Mode A, latensi isyarat → suara rata-rata 8,2 dtk. Diperbaiki: model default `gemini-flash-lite-latest` (DECISIONS #50). Suara laki-laki tidak ada di iPhone (Web Speech id-ID hanya Damayanti). Keluhan berikutnya (kata diputuskan terlalu cepat, titik tangan tertinggal) → mode `pause` + frame 384 px (DECISIONS #51), belum diuji di HP.
 - 2026-11-30 (uji HP, iPhone): lewat `https://192.168.18.171:5173` (sertifikat self-signed) muncul "Model deteksi tangan gagal dimuat"; aset terlayani 200 dari laptop. Lewat Cloudflare tunnel (#30) **jalan**. Kesimpulan: uji iPhone pakai tunnel, bukan IP LAN. Pesan error teknis kini tampil di bawah pesan gagal (`CameraView`) untuk laporan berikutnya.
 - 2026-11-27 (uji HP kedua): masih sangat lag + suara hanya keluar lewat "Ucapkan ulang". Penyebab: GRU di TF.js 621 ms/prediksi di main thread; iOS memblokir suara yang tidak dipicu ketukan. Diperbaiki (DECISIONS #38): runner TypeScript 4,2 ms; `unlockSpeech()` saat Mulai. Perlu uji ulang di HP.
