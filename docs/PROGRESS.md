@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-12-01 (suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
+**Terakhir diperbarui:** 2026-12-17 (`api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -11,7 +11,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] ESLint + Prettier + Vitest berjalan (2026-11-19)
 - [x] Layout dasar + `BottomNav` (Terjemah, Percakapan, Belajar, Pengaturan). **Tidak ada menu Rekam** (dihapus 2026-11-21, DECISIONS #21, #28)
 - [x] F1: `CameraView` kamera depan + overlay titik tangan MediaPipe (2026-11-19; worker, One Euro, aset sendiri: DECISIONS #12–#15)
-- [ ] ~~Deploy ke Vercel~~ — **ditunda** (DECISIONS #18); demo lewat `npm run dev` lokal
+- [ ] Deploy ke Vercel — kode siap (2026-12-17, DECISIONS #56); menunggu login Vercel dan pengisian API key oleh pemilik
 - [x] Uji di HP via HTTPS lokal (`https://192.168.1.6:5173`) (2026-11-21): kamera + titik tangan tampil; deteksi terasa lambat (lihat Bug)
 - [ ] Verifikasi angka: ≥ 15 FPS, izin ditolak → pesan + "Coba lagi", label kiri/kanan (DECISIONS #10) — dibawa ke optimasi Fase 7
 
@@ -66,7 +66,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] F11: ambang keyakinan 0,5–0,95 (slider, dipakai segmenter + petunjuk) (2026-11-30). Provider/suara/mode penerjemah sudah ada sebelumnya
 - [x] F11: sakelar Ekspresi wajah + kalibrasi wajah netral 2 dtk (Terjemah › ketuk tahap Ekspresi; hapus di Pengaturan) (2026-11-30, #47). Tidak dibuat: tangan dominan (fitur tidak memakai handedness), mode gelap (aplikasi selalu gelap). **Belum diuji di HP:** label emosi ≤ 0,5 dtk, alis naik → `?`, FPS tangan + wajah
 - [ ] Optimasi ≥ 15 FPS dengan tangan + wajah aktif — sebagian (2026-11-30, DECISIONS #45): laju deteksi 20 fps / 5 fps tanpa tangan, berhenti saat tab tersembunyi, ms klasifikasi di Mode debug. Mode hemat PRD §10 + alat ukur (2026-11-30, DECISIONS #49): FPS < 12 selama 3 dtk → kamera 480×360, 3 dtk lagi → wajah tiap 5 deteksi; Mode debug menampilkan FPS rata-rata menit 1 vs menit 5 dan latensi isyarat → suara. Sisa: **ukur di HP** dan isi tabel metrik
-- [ ] (Opsional) F9 Belajar
+- [ ] (Opsional) F9 Belajar — sebagian (2026-12-16, DECISIONS #55): avatar landmark untuk 63 kata, Jeda/Putar, Gerak lambat. Sisa: abjad, deskripsi teks, mode latihan, uji Wan-Animate 3 kata, tinjauan pengguna BISINDO, uji di HP
 
 ## Fase 8 — Uji dan laporan (11–17 Jan)
 
@@ -90,9 +90,8 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 
 ## Bug dan catatan
 
-- 2026-12-01 (review kode, belum diperbaiki karena deploy ditunda): `api/*.ts` kemungkinan gagal dimuat di Vercel
-  (`"type": "module"`, impor relatif tanpa ekstensi, impor JSON tanpa `with { type: 'json' }`). Cek dengan preview
-  deploy sebelum Fase 8.
+- 2026-12-17 (diperbaiki, DECISIONS #56): `api/*.ts` gagal dimuat di Node/Vercel karena impor tanpa ekstensi dan impor JSON
+  tanpa atribut. Lolos `vercel build` lokal; belum diuji di deploy sungguhan.
 - 2026-11-30 (uji iPhone 13, Chrome, build produksi lewat tunnel): FPS menit 1/5 = 17/16, deteksi 32 ms GPU, klasifikasi 4 ms → deteksi memenuhi target. Mode B sering timeout → fallback Mode A, latensi isyarat → suara rata-rata 8,2 dtk. Diperbaiki: model default `gemini-flash-lite-latest` (DECISIONS #50). Suara laki-laki tidak ada di iPhone (Web Speech id-ID hanya Damayanti). Keluhan berikutnya (kata diputuskan terlalu cepat, titik tangan tertinggal) → mode `pause` + frame 384 px (DECISIONS #51), belum diuji di HP.
 - 2026-11-30 (uji HP, iPhone): lewat `https://192.168.18.171:5173` (sertifikat self-signed) muncul "Model deteksi tangan gagal dimuat"; aset terlayani 200 dari laptop. Lewat Cloudflare tunnel (#30) **jalan**. Kesimpulan: uji iPhone pakai tunnel, bukan IP LAN. Pesan error teknis kini tampil di bawah pesan gagal (`CameraView`) untuk laporan berikutnya.
 - 2026-11-27 (uji HP kedua): masih sangat lag + suara hanya keluar lewat "Ucapkan ulang". Penyebab: GRU di TF.js 621 ms/prediksi di main thread; iOS memblokir suara yang tidak dipicu ketukan. Diperbaiki (DECISIONS #38): runner TypeScript 4,2 ms; `unlockSpeech()` saat Mulai. Perlu uji ulang di HP.

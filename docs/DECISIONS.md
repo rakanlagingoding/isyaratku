@@ -494,3 +494,31 @@ dan peraga memang berhenti sejenak di antara kata. Titik tangan juga terasa tert
 `docs/arsip/konteks-perencanaan.md`. File sisa di root (halaman uji wajah, zip kit dan model, `graphify-out/`) dipindah
 ke folder `Isyaratku-arsip` di luar repo, tidak dihapus. `.vscode/`, `graphify-out/`, `skills-lock.json` masuk
 `.gitignore`. Nama file kode dan `PRD.md` tidak diubah. Deploy tetap ditunda (#18).
+
+### #55 — 2026-12-16 — Halaman Belajar (F9): avatar yang memutar ulang landmark dataset
+**Disetujui pemilik.** Ide awal: video buatan AI (Wan 2.2). Wan-Animate menggambar ulang gerakan sehingga jari bisa
+salah, butuh GPU ≥ 24 GB, dan 31 dari 63 kata tidak punya video. Avatar dibuat dulu; Wan diuji terpisah pada 3 kata.
+- **Data:** `public/learn/signs.json` (63 kata, 700 KB, ±250 KB gzip), dibuat `training/make_learn_avatar.py`. 40 kata dari
+  Mendeley, 23 kata dari video WL-BISINDO (HandLandmarker + PoseLandmarker full). Satuan = lebar bahu, 15 fps.
+- **Satu rekaman per kata = medoid** (paling mirip rekaman lain, dengan penalti tangan tak terdeteksi), bukan rata-rata:
+  rata-rata menghasilkan bentuk jari yang tidak pernah diperagakan.
+- **Mendeley tampaknya berisi 3 peraga berurutan** (sampel 1–20, 21–40, 41–60; pola tangan terdeteksi berbeda jelas). Dipakai
+  41–60 karena paling lengkap. Ini dugaan dari data, bukan dari README. Bisa dipakai untuk split *signer-independent*
+  saat latih ulang; akurasi uji 92,7% sekarang memuat peraga Mendeley yang sama dengan data latih.
+- **Gambar:** `src/lib/avatar.ts` (kanvas, interpolasi antar-frame), tanpa dependency baru. Wajah selalu netral.
+- **Cache:** `/learn/*` memakai aturan NetworkFirst yang sama dengan `/models/*`.
+- **Lisensi:** sumber + lisensi tampil di bawah avatar; 23 kata WL-BISINDO non-komersial (CC BY-NC 4.0).
+- **Batas:** bentuk tangan saat tidak terdeteksi diisi dari frame terdekat (terbanyak: TIDUR 40%, RAMAH 37%, SENANG dan
+  TINGGI 32%). Kecepatan kata Mendeley perkiraan, karena dataset menyamakan semua isyarat menjadi 30 frame. Perlu
+  ditinjau pengguna BISINDO.
+- **Belum dibuat dari F9:** abjad, deskripsi teks cara memperagakan, mode latihan.
+
+### #56 — 2026-12-17 — `api/` siap dijalankan Vercel
+**Disetujui pemilik** (persiapan saja; deploy #18 menunggu login dan pengisian key oleh pemilik). **Alasan:** URL tetap untuk
+uji HP. DNS Cloudflare quick tunnel baru terbit setelah lebih dari 2 menit pada 2026-12-17, dan URL-nya berganti tiap kali.
+- **Bug terbukti:** kedua fungsi gagal dimuat di Node ESM (`ERR_MODULE_NOT_FOUND`, `ERR_IMPORT_ATTRIBUTE_MISSING`). Impor relatif
+  di `api/` dan `src/lib/translator/llm.ts` kini berekstensi `.js`, impor JSON memakai `with { type: 'json' }`.
+- **Pengaman:** `tsconfig.api.json` (`nodenext`) ikut `tsc -b`, jadi impor yang salah menggagalkan `npm run build`.
+- **`.vercelignore`:** `api/*.test.ts` dikecualikan, karena Vercel menjadikannya endpoint publik.
+- **Diverifikasi:** `vercel build` lokal pada salinan repo; kedua fungsi termuat dan menjawab 503 tanpa key. Belum diuji di Vercel.
+- **Belum dikerjakan:** header CSP + Permissions-Policy di `vercel.json`, yang ditunda sampai deploy.
