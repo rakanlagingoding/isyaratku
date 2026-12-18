@@ -1,6 +1,6 @@
 // "Suara lokal": Supertonic 3 (fp16 ONNX) running on the phone with WebGPU (DECISIONS #58).
-// Pure TypeScript, no React. The model (201 MB) is downloaded only when the user asks, from Hugging Face
-// at a pinned revision, into Cache Storage; src/workers/tts.worker.ts reads it from there and speaks.
+// Pure TypeScript, no React. This is the default voice (DECISIONS #60): the model (202 MB) downloads by
+// itself from Hugging Face at a pinned revision into Cache Storage; src/workers/tts.worker.ts reads it there.
 
 import { createStore } from 'zustand/vanilla';
 import prosody from '../data/prosody.json';
@@ -74,12 +74,21 @@ async function isDownloaded(deps: Deps): Promise<boolean> {
 /** Sets the first status: unsupported, absent or downloaded. Safe to call more than once. */
 export async function checkLocalVoice(deps: Deps = browserDeps()): Promise<void> {
   if (localVoiceStore.getState().status !== 'checking') return;
-  if (!deps.caches || !(await deps.hasWebGpu())) return setStatus('unsupported');
-  setStatus((await isDownloaded(deps)) ? 'downloaded' : 'absent');
+  const supported = Boolean(deps.caches) && (await deps.hasWebGpu());
+  const found = supported && (await isDownloaded(deps));
+  // A second check may finish after the first one already started the download.
+  if (localVoiceStore.getState().status !== 'checking') return;
+  setStatus(!supported ? 'unsupported' : found ? 'downloaded' : 'absent');
 }
 
-/** Downloads the missing files with progress. Each file is checked against its size before it is kept. */
-export async function downloadLocalVoice(deps: Deps = browserDeps()): Promise<void> {
+/**
+ * Downloads the missing files with progress. Each file is checked against its size before it is kept.
+ * Stops as soon as `wanted` turns false (finished files stay, so it can resume).
+ */
+export async function downloadLocalVoice(
+  deps: Deps = browserDeps(),
+  wanted: () => boolean = () => true,
+): Promise<void> {
   const { status } = localVoiceStore.getState();
   if (status !== 'absent' && status !== 'error') return;
   setStatus('downloading');
@@ -99,6 +108,7 @@ export async function downloadLocalVoice(deps: Deps = browserDeps()): Promise<vo
       const counted = res.body.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, out) {
+            if (!wanted()) throw new Error('stopped');
             size += chunk.length;
             localVoiceStore.setState({ received: received + size });
             out.enqueue(chunk);
@@ -115,9 +125,42 @@ export async function downloadLocalVoice(deps: Deps = browserDeps()): Promise<vo
     }
     setStatus('downloaded');
   } catch (err) {
+    if (!wanted()) return setStatus('absent');
     setStatus('error', err instanceof Error ? err.message : String(err));
   }
 }
+
+/**
+ * Makes the local voice ready with no user action: check, download, load. `wanted` = it is still the
+ * chosen voice; it is asked again at each step, because the download takes a while.
+ */
+export async function ensureLocalVoice(
+  wanted: () => boolean,
+  deps: Deps = browserDeps(),
+): Promise<void> {
+  await checkLocalVoice(deps);
+  if (wanted() && localVoiceStore.getState().status === 'absent') {
+    await downloadLocalVoice(deps, wanted);
+  }
+  if (wanted()) prepareLocalVoice();
+}
+
+/** "Coba lagi" after an error, including one from the crash guard below. */
+export async function retryLocalVoice(
+  wanted: () => boolean,
+  deps: Deps = browserDeps(),
+): Promise<void> {
+  localStorage.removeItem(LOAD_STRIKES);
+  setStatus('checking');
+  await ensureLocalVoice(wanted, deps);
+}
+
+/**
+ * Loads that never finished. A phone short on memory kills the whole page while the model loads, and
+ * loading starts by itself, so without this limit the app would crash on every visit.
+ */
+export const LOAD_STRIKES = 'isyaratku-voice-strikes';
+const MAX_STRIKES = 2;
 
 let worker: Worker | null = null;
 let nextId = 0;
@@ -127,6 +170,7 @@ const waiting = new Map<number, { resolve: (b: Blob) => void; reject: (e: Error)
 export async function removeLocalVoice(deps: Deps = browserDeps()): Promise<void> {
   worker?.terminate();
   worker = null;
+  localStorage.removeItem(LOAD_STRIKES);
   for (const w of waiting.values()) w.reject(new Error('removed'));
   waiting.clear();
   await deps.caches.delete(VOICE_CACHE);
@@ -139,11 +183,18 @@ export function prepareLocalVoice(): void {
   // Opened straight on Terjemah: Settings never ran the check, so run it here first.
   if (status === 'checking') return void checkLocalVoice().then(prepareLocalVoice);
   if (status !== 'downloaded') return;
+  const strikes = Number(localStorage.getItem(LOAD_STRIKES));
+  if (strikes >= MAX_STRIKES) {
+    return setStatus('error', 'halaman tertutup saat memuat model, mungkin memori HP tidak cukup');
+  }
+  localStorage.setItem(LOAD_STRIKES, String(strikes + 1)); // removed once the load ends either way
   setStatus('loading');
   worker = new Worker(new URL('../workers/tts.worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }: MessageEvent<FromTtsWorker>) => {
-    if (data.type === 'ready') setStatus('ready');
-    else if (data.type === 'error') failWorker(data.message);
+    if (data.type === 'ready') {
+      localStorage.removeItem(LOAD_STRIKES);
+      setStatus('ready');
+    } else if (data.type === 'error') failWorker(data.message);
     else {
       const w = waiting.get(data.id);
       waiting.delete(data.id);
@@ -156,6 +207,7 @@ export function prepareLocalVoice(): void {
 }
 
 function failWorker(message: string) {
+  localStorage.removeItem(LOAD_STRIKES);
   worker?.terminate();
   worker = null;
   for (const w of waiting.values()) w.reject(new Error(message));

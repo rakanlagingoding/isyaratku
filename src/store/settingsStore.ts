@@ -13,10 +13,10 @@ type SettingsState = {
   /** 'rule' = Mode A (offline), 'llm' = Mode B (Gemini via /api/translate, falls back to Mode A). */
   translator: TranslatorMode;
   setTranslator: (translator: TranslatorMode) => void;
-  /** TTS voice (PRD F11); /api/tts maps it to a Gemini or Azure voice. */
+  /** TTS voice (PRD F11), for both voice sources. */
   voice: VoiceGender;
   setVoice: (voice: VoiceGender) => void;
-  /** 'ai' = /api/tts, ~5 s, small free quota (default, DECISIONS #52); 'webspeech' = phone voice, instant. */
+  /** 'lokal' = made on the phone (default, DECISIONS #60); 'webspeech' = the phone's own voice. */
   speechProvider: SpeechProvider;
   setSpeechProvider: (speechProvider: SpeechProvider) => void;
   /** Minimum model confidence for a letter/sign to count (PRD F4 default 0.8, F11 range 0.5–0.95). */
@@ -43,7 +43,7 @@ export const useSettingsStore = create<SettingsState>()(
       setTranslator: (translator) => set({ translator }),
       voice: 'perempuan',
       setVoice: (voice) => set({ voice }),
-      speechProvider: 'ai',
+      speechProvider: 'lokal',
       setSpeechProvider: (speechProvider) => set({ speechProvider }),
       threshold: THRESHOLD_DEFAULT,
       setThreshold: (threshold) =>
@@ -59,10 +59,13 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'isyaratku-settings',
-      version: 2,
-      // v2: the AI voice became the default (DECISIONS #52); older saves move to it once.
+      version: 3,
+      // v3: the local voice became the default and the AI voice was removed (DECISIONS #60).
       migrate: (saved, version) =>
-        (version < 2 ? { ...(saved as object), speechProvider: 'ai' } : saved) as SettingsState,
+        (version < 3 ? { ...(saved as object), speechProvider: 'lokal' } : saved) as SettingsState,
     },
   ),
 );
+
+/** Asked during the model download, so choosing the phone voice stops it. */
+export const wantsLocalVoice = () => useSettingsStore.getState().speechProvider === 'lokal';

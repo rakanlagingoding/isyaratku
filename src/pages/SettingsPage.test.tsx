@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { localVoiceStore } from '../lib/localVoice';
 import SettingsPage from './SettingsPage';
 import { THRESHOLD_DEFAULT, useSettingsStore } from '../store/settingsStore';
 
@@ -36,5 +37,24 @@ describe('SettingsPage face expression (F11, F13)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hapus kalibrasi' }));
     expect(useSettingsStore.getState().faceBaseline).toBeNull();
     expect(screen.getByText(/Belum dikalibrasi/)).toBeInTheDocument();
+  });
+});
+
+describe('SettingsPage voice (F11, DECISIONS #60)', () => {
+  afterEach(() => act(() => localVoiceStore.setState({ status: 'checking' })));
+
+  it('offers the local voice first and the phone voice second, with no AI voice', () => {
+    localVoiceStore.setState({ status: 'ready' });
+    render(<SettingsPage />);
+    expect(screen.getByRole('radio', { name: /Suara lokal/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Suara HP/ })).not.toBeChecked();
+    expect(screen.queryByText(/Suara AI/)).toBeNull();
+  });
+
+  it('shows the phone voice as the one in use without WebGPU', () => {
+    localVoiceStore.setState({ status: 'unsupported' });
+    render(<SettingsPage />);
+    expect(screen.queryByRole('radio', { name: /Suara lokal/ })).toBeNull();
+    expect(screen.getByRole('radio', { name: /Suara HP/ })).toBeChecked();
   });
 });

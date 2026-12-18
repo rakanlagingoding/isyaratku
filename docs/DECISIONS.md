@@ -580,3 +580,18 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
   condong ke kata yang lebih umum, jadi penilaian akhir memakai telinga manusia (`docs/panduan/uji-hp.md` bagian 5).
 - **Suara laki-laki tetap M1** (dipilih pemilik 2026-12-19 setelah mendengar M1–M5 dengan teks yang sama). Whisper menangkap
   semua kata dengan benar di kelima suara, termasuk setiap "Tuli" (satu teks, satu kali per suara).
+
+### #60 — 2026-12-19 — Suara lokal jadi bawaan dan terpasang sendiri; suara AI dihapus
+**Diminta pemilik.** Mengganti #41–#43 dan #52 (suara AI), serta bagian "pilihan ketiga" dan "unduh saat ditekan" di #58.
+- **Suara AI (Gemini TTS / Azure) dihapus:** `api/tts.ts`, jalur klien di `speech.ts`, variabel `TTS_*`/`AZURE_*`. Alasan:
+  ±5 dtk per kalimat dan hanya 10 kalimat/hari. Tidak ada lagi kalimat yang dikirim ke server untuk disuarakan.
+- **Bawaan `speechProvider: 'lokal'`.** Pengaturan versi 3 memindahkan semua pengguna lama sekali ke suara lokal. Pilihan
+  kedua: Suara HP (Web Speech), yang juga dipakai sampai model siap, saat gagal, dan di browser tanpa WebGPU.
+- **Unduhan otomatis (202 MB, sekali)** mulai setelah frame kamera pertama, supaya model tangan selesai lebih dulu, atau saat
+  Pengaturan dibuka. Memilih Suara HP menghentikannya; berkas yang sudah selesai disimpan dan unduhan bisa dilanjutkan.
+  "Hapus unduhan" ikut memindahkan ke Suara HP, kalau tidak model akan terunduh lagi.
+- **Pengaman crash:** HP yang kekurangan memori menutup halaman saat model dimuat. Karena pemuatan kini otomatis, aplikasi
+  bisa crash di setiap kunjungan. `localStorage` menghitung pemuatan yang tidak pernah selesai; setelah 2 kali, aplikasi
+  memakai suara HP sampai pengguna menekan "Coba lagi".
+- **Batasan:** iPhone tidak memberi tahu web apakah sedang memakai data seluler, jadi unduhan juga berjalan di data seluler.
+  **Belum diuji di HP.**

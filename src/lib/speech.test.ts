@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  AI_VOICE_TIMEOUT_MS,
   LOCAL_VOICE_TIMEOUT_MS,
   isSpeechSupported,
   localSpeed,
@@ -167,156 +166,6 @@ describe('unlockSpeech', () => {
   });
 });
 
-describe('speak with Azure', () => {
-  function azureEnv(fetchImpl: () => Promise<Response>, online = true) {
-    const base = fakeEnv([{ lang: 'id-ID', name: 'id' }]);
-    const audio = {
-      src: '',
-      play: vi.fn(() => Promise.resolve()),
-      pause: vi.fn(),
-      onended: null as null | (() => void),
-      onerror: null as null | (() => void),
-    };
-    const objectUrl = { create: vi.fn(() => 'blob:1'), revoke: vi.fn() };
-    const fetchSpy = vi.fn(fetchImpl);
-    const env = {
-      ...base.env,
-      fetchImpl: fetchSpy,
-      audio,
-      objectUrl,
-      online: () => online,
-      state: { azureOff: false },
-    } as unknown as SpeechEnv; // fakes implement only what speech.ts uses
-    return { ...base, env, audio, objectUrl, fetchSpy };
-  }
-  const flush = () => new Promise((r) => setTimeout(r, 0));
-  const mp3 = () => Promise.resolve(new Response(new Blob([new Uint8Array([1])])));
-
-  it('plays the Azure MP3 and sends only text, emotion and voice', async () => {
-    const { env, audio, synth, fetchSpy, objectUrl } = azureEnv(mp3);
-    let ended = 0;
-    let started = 0;
-    const opts = { emotion: 'senang' as const, onEnd: () => ended++, onStart: () => started++ };
-    expect(speak('Halo', opts, env)).toBe(true);
-    await flush();
-    expect(started).toBe(1);
-    expect(audio.src).toBe('blob:1');
-    expect(audio.play).toHaveBeenCalled();
-    expect(synth.speak).not.toHaveBeenCalled();
-    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/tts');
-    expect(JSON.parse(init.body as string)).toEqual({ text: 'Halo', emotion: 'senang' });
-    audio.onended?.();
-    expect(ended).toBe(1);
-    expect(objectUrl.revoke).toHaveBeenCalledWith('blob:1');
-  });
-
-  it('sends the voice gender from Settings', async () => {
-    const { env, fetchSpy } = azureEnv(mp3);
-    speak('Halo', { voice: 'laki-laki' }, env);
-    await flush();
-    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toEqual({
-      text: 'Halo',
-      emotion: 'netral',
-      voice: 'laki-laki',
-    });
-  });
-
-  it('falls back to Web Speech when /api/tts fails', async () => {
-    const { env, spoken } = azureEnv(() => Promise.resolve(new Response('x', { status: 502 })));
-    speak('Halo', { emotion: 'sedih' }, env);
-    await flush();
-    expect(spoken[0]?.text).toBe('Halo');
-    expect(spoken[0]?.pitch).toBeCloseTo(0.92);
-  });
-
-  it('falls back to Web Speech after the AI voice timeout', async () => {
-    vi.useFakeTimers();
-    try {
-      // Like a real fetch: never answers, rejects when its signal aborts.
-      const hanging = (_url: string, init: RequestInit) =>
-        new Promise<Response>((_, reject) =>
-          init.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
-        );
-      const { env, spoken } = azureEnv(hanging as unknown as () => Promise<Response>);
-      speak('Halo', {}, env);
-      await vi.advanceTimersByTimeAsync(AI_VOICE_TIMEOUT_MS - 1);
-      expect(spoken).toHaveLength(0);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(spoken[0]?.text).toBe('Halo');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('falls back when play() is blocked (no unlock on iOS)', async () => {
-    const { env, audio, spoken } = azureEnv(mp3);
-    audio.play.mockImplementation(() => Promise.reject(new Error('NotAllowedError')));
-    speak('Halo', {}, env);
-    await flush();
-    expect(spoken[0]?.text).toBe('Halo');
-  });
-
-  it('skips Azure for the session after a 503 (no key on the server)', async () => {
-    const { env, fetchSpy, spoken } = azureEnv(() =>
-      Promise.resolve(new Response('x', { status: 503 })),
-    );
-    speak('Satu', {}, env);
-    await flush();
-    speak('Dua', {}, env);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(spoken.map((u) => u.text)).toEqual(['Satu', 'Dua']);
-  });
-
-  it('pauses the AI voice for a minute after a 429 (quota), then tries again', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const { env, synth, fetchSpy } = azureEnv(() =>
-      Promise.resolve(new Response('', { status: 429 })),
-    );
-    speak('satu', {}, env);
-    await flush();
-    speak('dua', {}, env);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(synth.speak).toHaveBeenCalledTimes(2); // both sentences were still spoken
-    vi.advanceTimersByTime(60_001);
-    speak('tiga', {}, env);
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
-  });
-
-  it('uses Web Speech directly when offline or when asked to', () => {
-    const offline = azureEnv(mp3, false);
-    speak('Halo', {}, offline.env);
-    expect(offline.fetchSpy).not.toHaveBeenCalled();
-    expect(offline.spoken).toHaveLength(1);
-    const forced = azureEnv(mp3);
-    speak('Halo', { provider: 'webspeech' }, forced.env);
-    expect(forced.fetchSpy).not.toHaveBeenCalled();
-    expect(forced.spoken).toHaveLength(1);
-  });
-
-  it('a newer sentence or stopSpeaking cancels the pending one without a fallback', async () => {
-    const { env, audio, spoken } = azureEnv(
-      () => new Promise((_, reject) => setTimeout(() => reject(new Error('aborted')), 0)),
-    );
-    let ended = 0;
-    speak('Lama', { onEnd: () => ended++ }, env);
-    stopSpeaking(env);
-    await flush();
-    expect(spoken).toHaveLength(0);
-    expect(ended).toBe(0);
-    expect(audio.pause).toHaveBeenCalled();
-  });
-
-  it('unlockSpeech also primes the shared audio element', () => {
-    const { env, audio } = azureEnv(mp3);
-    unlockSpeech(env);
-    expect(audio.src).toMatch(/^data:audio\/wav/);
-    expect(audio.play).toHaveBeenCalled();
-  });
-});
-
 describe('speak with the local voice', () => {
   function localEnv(ready: boolean, synthLocal: (signal: AbortSignal) => Promise<Blob>) {
     const base = fakeEnv([{ lang: 'id-ID', name: 'id' }]);
@@ -332,17 +181,14 @@ describe('speak with the local voice', () => {
       prepare: vi.fn(),
       synth: vi.fn((_t: string, _v: string, _s: number, signal: AbortSignal) => synthLocal(signal)),
     };
-    const fetchSpy = vi.fn();
     const env = {
       ...base.env,
-      fetchImpl: fetchSpy,
       audio,
       objectUrl: { create: () => 'blob:1', revoke: () => {} },
-      online: () => true,
-      state: { azureOff: false },
+      state: {},
       local,
     } as unknown as SpeechEnv; // fakes implement only what speech.ts uses
-    return { ...base, env, audio, local, fetchSpy };
+    return { ...base, env, audio, local };
   }
   const flush = () => new Promise((r) => setTimeout(r, 0));
   const wav = () => Promise.resolve(new Blob([new Uint8Array([1])], { type: 'audio/wav' }));
@@ -352,12 +198,10 @@ describe('speak with the local voice', () => {
     expect(localSpeed('marah')).toBeGreaterThan(localSpeed('sedih'));
   });
 
-  it('plays the on-device audio with the chosen voice and never calls the server', async () => {
-    const { env, audio, local, fetchSpy, spoken } = localEnv(true, wav);
+  it('plays the on-device audio with the chosen voice, and is the default source', async () => {
+    const { env, audio, local, spoken } = localEnv(true, wav);
     let started = 0;
-    expect(
-      speak('Halo', { provider: 'lokal', voice: 'laki-laki', onStart: () => started++ }, env),
-    ).toBe(true);
+    expect(speak('Halo', { voice: 'laki-laki', onStart: () => started++ }, env)).toBe(true);
     await flush();
     expect(local.synth).toHaveBeenCalledWith(
       'Halo',
@@ -367,7 +211,6 @@ describe('speak with the local voice', () => {
     );
     expect(audio.play).toHaveBeenCalled();
     expect(started).toBe(1);
-    expect(fetchSpy).not.toHaveBeenCalled();
     expect(spoken).toHaveLength(0);
   });
 
@@ -404,12 +247,48 @@ describe('speak with the local voice', () => {
     }
   });
 
+  it('uses the phone voice when asked to', () => {
+    const { env, local, spoken } = localEnv(true, wav);
+    speak('Halo', { provider: 'webspeech' }, env);
+    expect(local.synth).not.toHaveBeenCalled();
+    expect(spoken[0]?.text).toBe('Halo');
+  });
+
+  it('falls back when play() is blocked (no unlock on iOS)', async () => {
+    const { env, audio, spoken } = localEnv(true, wav);
+    audio.play.mockImplementation(() => Promise.reject(new Error('NotAllowedError')));
+    speak('Halo', {}, env);
+    await flush();
+    expect(spoken[0]?.text).toBe('Halo');
+  });
+
+  it('a newer sentence or stopSpeaking cancels the pending one without a fallback', async () => {
+    const { env, audio, spoken } = localEnv(
+      true,
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error('aborted')), 0)),
+    );
+    let ended = 0;
+    speak('Lama', { onEnd: () => ended++ }, env);
+    stopSpeaking(env);
+    await flush();
+    expect(spoken).toHaveLength(0);
+    expect(ended).toBe(0);
+    expect(audio.pause).toHaveBeenCalled();
+  });
+
+  it('unlockSpeech also primes the shared audio element', () => {
+    const { env, audio } = localEnv(true, wav);
+    unlockSpeech(env);
+    expect(audio.src).toMatch(/^data:audio\/wav/);
+    expect(audio.play).toHaveBeenCalled();
+  });
+
   it('unlockSpeech starts loading the model only when the local voice is chosen', () => {
     const chosen = localEnv(false, wav);
     unlockSpeech(chosen.env, 'lokal');
     expect(chosen.local.prepare).toHaveBeenCalled();
     const other = localEnv(false, wav);
-    unlockSpeech(other.env, 'ai');
+    unlockSpeech(other.env, 'webspeech');
     expect(other.local.prepare).not.toHaveBeenCalled();
   });
 });

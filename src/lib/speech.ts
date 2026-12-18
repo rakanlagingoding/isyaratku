@@ -1,9 +1,7 @@
 // Text-to-speech (PRD F6). Pure TypeScript, no React.
-// Three sources, chosen in Settings (DECISIONS #52, #58):
-// - 'ai' (default): /api/tts (Gemini or Azure; the server holds the key). Falls back to Web Speech
-//   when offline, when /api/tts fails, is not configured or out of quota, or after AI_VOICE_TIMEOUT_MS.
-// - 'lokal': Supertonic 3 on the phone (src/lib/localVoice.ts), offline once downloaded. Falls back
-//   to Web Speech while the model loads, on failure, or after LOCAL_VOICE_TIMEOUT_MS.
+// Two sources, chosen in Settings (DECISIONS #58, #60):
+// - 'lokal' (default): Supertonic 3 on the phone (src/lib/localVoice.ts), offline once downloaded.
+//   Falls back to Web Speech while the model loads, on failure, or after LOCAL_VOICE_TIMEOUT_MS.
 // - 'webspeech': the phone's own voices, instant and offline; the best Indonesian voice is picked by
 //   name (e.g. Edge's free "Microsoft Gadis Online (Natural)").
 
@@ -14,19 +12,16 @@ import type { Emotion, VoiceGender } from '../types';
 type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'> & { localService?: boolean };
 type AudioLike = Pick<HTMLAudioElement, 'src' | 'play' | 'pause' | 'onended' | 'onerror'>;
 
-export type SpeechProvider = 'ai' | 'lokal' | 'webspeech';
+export type SpeechProvider = 'lokal' | 'webspeech';
 
 export type SpeechEnv = {
   synth?: Pick<SpeechSynthesis, 'speak' | 'cancel' | 'getVoices'>;
   Utterance?: typeof SpeechSynthesisUtterance;
-  /** AI voice path; all of fetchImpl, audio, objectUrl and state are needed for it. */
-  fetchImpl?: typeof fetch;
   /** One shared element, so the iOS unlock done in a tap carries over to later sentences. */
   audio?: AudioLike;
   objectUrl?: { create: (blob: Blob) => string; revoke: (url: string) => void };
-  online?: () => boolean;
-  state?: { azureOff: boolean; pausedUntil?: number; pending?: AbortController; url?: string };
-  /** On-device voice; plays through the same audio element, objectUrl and state as the AI voice. */
+  state?: { pending?: AbortController; url?: string };
+  /** On-device voice; needs audio, objectUrl and state too. */
   local?: {
     ready: () => boolean;
     /** Starts loading the downloaded model; does nothing if it is absent or already loading. */
@@ -37,9 +32,9 @@ export type SpeechEnv = {
 
 export type SpeakOptions = {
   emotion?: Emotion;
-  /** Default 'ai' (falls back to Web Speech by itself); the app passes the Settings choice. */
+  /** Default 'lokal' (falls back to Web Speech by itself); the app passes the Settings choice. */
   provider?: SpeechProvider;
-  /** Voice gender from Settings: mapped by the server (AI) or matched by voice name (Web Speech). */
+  /** Voice gender from Settings: a Supertonic voice, or matched by voice name (Web Speech). */
   voice?: VoiceGender;
   /** Called when the speech finishes or fails (drives the "Suara" stage). Not called when stopped. */
   onEnd?: () => void;
@@ -47,10 +42,6 @@ export type SpeakOptions = {
   onStart?: () => void;
 };
 
-// Longer than the server's default TTS_TIMEOUT_MS (8 s): Gemini TTS measured ~5 s per sentence (DECISIONS #43).
-export const AI_VOICE_TIMEOUT_MS = 9000;
-/** After a 429 (free quota or rate limit), use the phone voice this long before trying AI again. */
-const AI_QUOTA_PAUSE_MS = 60_000;
 /** Measured 1.3 s per sentence on a laptop GPU; the limit only catches a stuck or very slow phone. */
 export const LOCAL_VOICE_TIMEOUT_MS = 6000;
 /** Supertonic's own default speed; emotions scale it like the Web Speech rate. */
@@ -67,20 +58,17 @@ function browserEnv(): SpeechEnv {
   return (cachedEnv ??= {
     synth: window.speechSynthesis,
     Utterance: window.SpeechSynthesisUtterance,
-    fetchImpl: (input, init) => fetch(input, init),
     audio: typeof Audio === 'undefined' ? undefined : new Audio(),
     objectUrl: { create: (b) => URL.createObjectURL(b), revoke: (u) => URL.revokeObjectURL(u) },
-    online: () => navigator.onLine,
-    state: { azureOff: false },
+    state: {},
     local: { ready: isLocalVoiceReady, prepare: prepareLocalVoice, synth: synthLocal },
   });
 }
 
 const hasAudio = (env: SpeechEnv) => Boolean(env.audio && env.objectUrl && env.state);
-const hasAzure = (env: SpeechEnv) => Boolean(env.fetchImpl) && hasAudio(env);
 
 export function isSpeechSupported(env: SpeechEnv = browserEnv()): boolean {
-  return Boolean(env.synth && env.Utterance) || hasAzure(env);
+  return Boolean(env.synth && env.Utterance);
 }
 
 /** Web Speech pitch/rate from prosody.json: value = 1 + percent / 100. */
@@ -149,31 +137,8 @@ function speakWebSpeech(text: string, emotion: Emotion, opts: SpeakOptions, env:
   return true;
 }
 
-/** AI voice audio from /api/tts. hasAzure(env) was checked by the caller. */
-async function fetchAiVoice(
-  text: string,
-  emotion: Emotion,
-  opts: SpeakOptions,
-  env: SpeechEnv,
-  signal: AbortSignal,
-) {
-  const { fetchImpl, state } = env as Required<SpeechEnv>;
-  const res = await fetchImpl('/api/tts', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    // Only the sentence + emotion label (+ voice name) leave the device (CLAUDE.md).
-    body: JSON.stringify({ text, emotion, voice: opts.voice }),
-    signal,
-  });
-  // 503 = no key on the server: skip Azure for the rest of the session.
-  if (res.status === 503) state.azureOff = true;
-  if (res.status === 429) state.pausedUntil = Date.now() + AI_QUOTA_PAUSE_MS;
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.blob();
-}
-
 /**
- * Plays audio made by `getAudio` (AI or local voice) on the shared element; falls back to Web Speech
+ * Plays audio made by `getAudio` on the shared element; falls back to Web Speech
  * on failure or after `timeoutMs`. hasAudio(env) was checked by the caller.
  */
 async function speakAudio(
@@ -211,7 +176,7 @@ async function speakAudio(
     if (state.pending !== controller) return;
     state.pending = undefined;
     releaseAudio(env);
-    console.warn(`${opts.provider ?? 'ai'} voice unavailable, using Web Speech`, err);
+    console.warn('local voice unavailable, using Web Speech', err);
     if (!speakWebSpeech(text, emotion, opts, env)) opts.onEnd?.();
   }
 }
@@ -225,7 +190,7 @@ function releaseAudio(env: SpeechEnv) {
 
 /**
  * Speak `text`, interrupting anything still being spoken. Returns false when nothing will be
- * spoken. With Azure the audio starts asynchronously; `onEnd` fires when it (or the fallback) ends.
+ * spoken. With the local voice the audio starts asynchronously; `onEnd` fires when it (or the fallback) ends.
  */
 export function speak(
   text: string,
@@ -236,7 +201,7 @@ export function speak(
   stopSpeaking(env);
   const emotion = opts.emotion ?? 'netral';
   const { local } = env;
-  if (opts.provider === 'lokal' && local && hasAudio(env)) {
+  if (opts.provider !== 'webspeech' && local && hasAudio(env)) {
     if (local.ready()) {
       const speed = localSpeed(emotion);
       const voice = opts.voice ?? 'perempuan';
@@ -247,18 +212,6 @@ export function speak(
     }
     local.prepare(); // the phone voice speaks this sentence; later ones use the model once loaded
     return speakWebSpeech(text, emotion, opts, env);
-  }
-  const useAzure =
-    opts.provider !== 'webspeech' &&
-    hasAzure(env) &&
-    !env.state?.azureOff &&
-    Date.now() >= (env.state?.pausedUntil ?? 0) &&
-    (env.online?.() ?? true);
-  if (useAzure) {
-    void speakAudio(text, emotion, opts, env, AI_VOICE_TIMEOUT_MS, (signal) =>
-      fetchAiVoice(text, emotion, opts, env, signal),
-    );
-    return true;
   }
   return speakWebSpeech(text, emotion, opts, env);
 }

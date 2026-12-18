@@ -11,10 +11,11 @@ import {
   type Blendshapes,
 } from '../lib/emotion';
 import { HandMotion, STILL_SPEED } from '../lib/motion';
+import { ensureLocalVoice } from '../lib/localVoice';
 import { isSpeechSupported, speak, stopSpeaking, unlockSpeech } from '../lib/speech';
 import { translateModeB } from '../lib/translator/modeB';
 import { useSessionStore } from '../store/sessionStore';
-import { useSettingsStore } from '../store/settingsStore';
+import { useSettingsStore, wantsLocalVoice } from '../store/settingsStore';
 import type { Emotion, HandFrame, Prediction } from '../types';
 import vocab from '../data/vocab.json';
 
@@ -53,6 +54,7 @@ export function useSignTranslation(
   /** End of the open sentence's last sign, for the latency metric. 0 = none yet. */
   const signEndAt = useRef(0);
   const mutedRef = useRef(false);
+  const voiceAsked = useRef(false);
   /** Bumped by Hapus and by leaving the page: a Mode B reply from before that is dropped. */
   const generation = useRef(0);
   const [calibration, setCalibration] = useState<CalibrationState>('idle');
@@ -192,6 +194,11 @@ export function useSignTranslation(
 
   const onFrame = useCallback(
     (frame: HandFrame, aspect: number) => {
+      if (!voiceAsked.current) {
+        // First frame = the hand model is in; only now start the 202 MB voice download.
+        voiceAsked.current = true;
+        void ensureLocalVoice(wantsLocalVoice);
+      }
       const handSpeed = motion.update(frame, aspect);
       if (useSettingsStore.getState().debug && frame.timestamp - speedShownAt.current > 250) {
         speedShownAt.current = frame.timestamp;

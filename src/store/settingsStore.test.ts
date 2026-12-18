@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { THRESHOLD_DEFAULT, useSettingsStore } from './settingsStore';
+import { THRESHOLD_DEFAULT, useSettingsStore, wantsLocalVoice } from './settingsStore';
 
 const store = () => useSettingsStore.getState();
 
@@ -37,23 +37,32 @@ describe('settingsStore face (F11, F13)', () => {
   });
 });
 
-describe('settingsStore voice source (F11, DECISIONS #52)', () => {
-  it('uses the AI voice by default', () => {
-    expect(store().speechProvider).toBe('ai');
+describe('settingsStore voice source (F11, DECISIONS #60)', () => {
+  it('uses the local voice by default', () => {
+    expect(store().speechProvider).toBe('lokal');
   });
 
-  it('moves settings saved before #52 to the AI voice once, keeping the rest', async () => {
-    const saved = { speechProvider: 'webspeech', translator: 'llm' };
-    localStorage.setItem('isyaratku-settings', JSON.stringify({ state: saved, version: 1 }));
+  it.each(['ai', 'webspeech'])('moves a saved "%s" to the local voice once', async (old) => {
+    const saved = { speechProvider: old, translator: 'llm' };
+    localStorage.setItem('isyaratku-settings', JSON.stringify({ state: saved, version: 2 }));
     await useSettingsStore.persist.rehydrate();
-    expect(store().speechProvider).toBe('ai');
+    expect(store().speechProvider).toBe('lokal');
     expect(store().translator).toBe('llm');
   });
 
-  it('keeps the phone voice when chosen after #52', async () => {
+  it('keeps the phone voice when chosen after #60', async () => {
     const saved = { speechProvider: 'webspeech' };
-    localStorage.setItem('isyaratku-settings', JSON.stringify({ state: saved, version: 2 }));
+    localStorage.setItem('isyaratku-settings', JSON.stringify({ state: saved, version: 3 }));
     await useSettingsStore.persist.rehydrate();
     expect(store().speechProvider).toBe('webspeech');
+  });
+});
+
+describe('wantsLocalVoice', () => {
+  it('follows the chosen voice source', () => {
+    store().setSpeechProvider('webspeech');
+    expect(wantsLocalVoice()).toBe(false);
+    store().setSpeechProvider('lokal');
+    expect(wantsLocalVoice()).toBe(true);
   });
 });

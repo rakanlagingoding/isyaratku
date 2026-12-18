@@ -1,14 +1,17 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MODEL_BASE,
   MODEL_BYTES,
   MODEL_FILES,
   VOICE_CACHE,
   checkLocalVoice,
+  LOAD_STRIKES,
   downloadLocalVoice,
+  ensureLocalVoice,
   localVoiceStore,
   prepareLocalVoice,
   removeLocalVoice,
+  retryLocalVoice,
   supertonicVoice,
 } from './localVoice';
 
@@ -99,5 +102,77 @@ describe('localVoice', () => {
     await removeLocalVoice(deps);
     expect(store.size).toBe(0);
     expect(localVoiceStore.getState().status).toBe('absent');
+  });
+});
+
+describe('ensureLocalVoice (default voice, DECISIONS #60)', () => {
+  const status = () => localVoiceStore.getState().status;
+  const workers: FakeWorker[] = [];
+  class FakeWorker {
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    onerror: ((e: { message: string }) => void) | null = null;
+    postMessage = vi.fn();
+    terminate = vi.fn();
+    constructor() {
+      workers.push(this);
+    }
+  }
+
+  beforeEach(() => {
+    workers.length = 0;
+    localStorage.clear();
+    vi.stubGlobal('Worker', FakeWorker);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('checks, downloads and loads the model with no user action', async () => {
+    const { deps, fetched } = fakeDeps();
+    await ensureLocalVoice(() => true, deps);
+    expect(fetched).toHaveLength(MODEL_FILES.length);
+    expect(status()).toBe('loading');
+    workers[0]?.onmessage?.({ data: { type: 'ready' } });
+    expect(status()).toBe('ready');
+  });
+
+  it('downloads once when two pages ask at the same time', async () => {
+    const { deps, fetched } = fakeDeps();
+    await Promise.all([ensureLocalVoice(() => true, deps), ensureLocalVoice(() => true, deps)]);
+    expect(fetched).toHaveLength(MODEL_FILES.length);
+    expect(workers).toHaveLength(1);
+  });
+
+  it('downloads nothing when the phone voice is chosen', async () => {
+    const { deps, fetched } = fakeDeps();
+    await ensureLocalVoice(() => false, deps);
+    expect(fetched).toHaveLength(0);
+    expect(status()).toBe('absent');
+  });
+
+  it('stops the download when the phone voice is chosen, then resumes', async () => {
+    const { deps, fetched } = fakeDeps();
+    await ensureLocalVoice(() => fetched.length < 3, deps);
+    expect(status()).toBe('absent');
+    expect(workers).toHaveLength(0);
+    expect(fetched).toHaveLength(3);
+    await ensureLocalVoice(() => true, deps);
+    expect(fetched).toHaveLength(MODEL_FILES.length + 1); // only the stopped file is fetched twice
+    expect(status()).toBe('loading');
+  });
+
+  it('stops loading by itself after two loads that killed the page, until "Coba lagi"', async () => {
+    const { deps } = fakeDeps();
+    for (let visit = 0; visit < 2; visit++) {
+      localVoiceStore.setState({ status: 'checking' }); // a new visit; the last one never got "ready"
+      await ensureLocalVoice(() => true, deps);
+      expect(status()).toBe('loading');
+    }
+    localVoiceStore.setState({ status: 'checking' });
+    await ensureLocalVoice(() => true, deps);
+    expect(status()).toBe('error');
+    expect(workers).toHaveLength(2);
+    await retryLocalVoice(() => true, deps);
+    expect(status()).toBe('loading');
+    workers[2]?.onmessage?.({ data: { type: 'ready' } });
+    expect(localStorage.getItem(LOAD_STRIKES)).toBeNull();
   });
 });

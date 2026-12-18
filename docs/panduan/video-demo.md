@@ -5,9 +5,7 @@ Durasi 60–90 detik. Rekam layar HP, ditambah satu kamera yang memperlihatkan p
 ## Sebelum merekam
 
 - Selesaikan `uji-hp.md` bagian 1–5 dulu; pakai hanya kata yang terbukti dikenali.
-- Pengaturan: **Mode B**, **suara AI**, jenis suara sesuai peraga, Mode debug **mati**.
-- Suara AI hanya **10 kalimat per hari** (kuota gratis). Latihan memakai **suara HP**; ganti ke AI saat merekam.
-- Suara AI butuh ±5 detik per kalimat. Jangan dipotong tanpa keterangan, atau tulis "dipercepat" di video.
+- Pengaturan: **Mode B**, **Suara lokal** berstatus "Siap", jenis suara sesuai peraga, Mode debug **mati**.
 - Hindari kata yang masih lemah di model: BERANGKAT, AIR, HIJAU, CARI, APA (lihat `docs/PROGRESS.md`).
 - Kalibrasi wajah netral dulu.
 

@@ -2,14 +2,18 @@ import { useEffect, useReducer } from 'react';
 import { useStore } from 'zustand';
 import {
   MODEL_BYTES,
-  checkLocalVoice,
-  downloadLocalVoice,
+  ensureLocalVoice,
   localVoiceStore,
-  prepareLocalVoice,
   removeLocalVoice,
+  retryLocalVoice,
 } from '../lib/localVoice';
 import { onVoicesChanged, webSpeechVoiceName } from '../lib/speech';
-import { THRESHOLD_MAX, THRESHOLD_MIN, useSettingsStore } from '../store/settingsStore';
+import {
+  THRESHOLD_MAX,
+  THRESHOLD_MIN,
+  useSettingsStore,
+  wantsLocalVoice,
+} from '../store/settingsStore';
 
 // F11. Minimal controls wired to settingsStore; the full layout is Gilang's task (docs/panduan/gilang.md).
 export default function SettingsPage() {
@@ -32,11 +36,9 @@ export default function SettingsPage() {
   useEffect(() => onVoicesChanged(rerender), []);
   const phoneVoice = webSpeechVoiceName(voice);
   const local = useStore(localVoiceStore);
-  useEffect(() => void checkLocalVoice(), []);
-  // Load the model as soon as it is chosen and on the phone, so the first sentence uses it.
-  useEffect(() => {
-    if (speechProvider === 'lokal' && local.status === 'downloaded') prepareLocalVoice();
-  }, [speechProvider, local.status]);
+  useEffect(() => void ensureLocalVoice(wantsLocalVoice), [speechProvider]);
+  // Without WebGPU the local voice is too slow on a phone: not offered, the phone voice speaks.
+  const localOffered = local.status !== 'unsupported';
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4 p-4">
@@ -92,16 +94,11 @@ export default function SettingsPage() {
         ))}
         {(
           [
-            ['ai', 'Suara AI — lebih natural, ±5 detik, maks 10 kalimat/hari'],
-            [
-              'lokal',
-              `Suara lokal — dibuat di HP, tanpa kuota, offline (unduh ${mb(MODEL_BYTES)} MB sekali)`,
-            ],
+            ['lokal', 'Suara lokal — lebih natural, dibuat di HP, bisa offline'],
             ['webspeech', 'Suara HP — langsung, bisa offline'],
           ] as const
         )
-          // Without WebGPU the local voice is too slow on a phone, so it is not offered.
-          .filter(([value]) => value !== 'lokal' || local.status !== 'unsupported')
+          .filter(([value]) => value !== 'lokal' || localOffered)
           .map(([value, label]) => (
             <label
               key={value}
@@ -111,19 +108,25 @@ export default function SettingsPage() {
                 type="radio"
                 name="speechProvider"
                 value={value}
-                checked={speechProvider === value}
+                checked={(localOffered ? speechProvider : 'webspeech') === value}
                 onChange={() => setSpeechProvider(value)}
                 className="h-5 w-5 shrink-0 accent-sky-500"
               />
               {label}
             </label>
           ))}
-        {speechProvider === 'lokal' && local.status !== 'unsupported' && (
-          <LocalVoicePanel {...local} />
+        {speechProvider === 'lokal' && localOffered && (
+          <LocalVoicePanel
+            {...local}
+            onRemove={() => {
+              setSpeechProvider('webspeech'); // otherwise it would download again by itself
+              void removeLocalVoice();
+            }}
+          />
         )}
         <span className="text-sm text-slate-400">
           Suara HP terpilih: {phoneVoice ?? 'tidak ada suara bahasa Indonesia di perangkat ini'}.
-          Suara AI jatuh ke suara HP jika offline atau kuota habis.
+          {!localOffered && ' Suara lokal tidak tersedia: browser ini tidak mendukung WebGPU.'}
         </span>
       </fieldset>
 
@@ -204,12 +207,17 @@ const mb = (bytes: number) => Math.round(bytes / 1e6);
 const button =
   'min-h-12 shrink-0 rounded-xl bg-slate-700 px-3 text-sm font-semibold text-white active:bg-slate-600';
 
-function LocalVoicePanel({ status, received, error }: ReturnType<typeof localVoiceStore.getState>) {
+function LocalVoicePanel({
+  status,
+  received,
+  error,
+  onRemove,
+}: ReturnType<typeof localVoiceStore.getState> & { onRemove: () => void }) {
   const message = {
     checking: 'Memeriksa perangkat…',
     unsupported: '',
-    absent: `Model belum diunduh. Ukurannya ${mb(MODEL_BYTES)} MB; sebaiknya pakai Wi-Fi.`,
-    downloading: `Mengunduh… ${mb(received)} dari ${mb(MODEL_BYTES)} MB`,
+    absent: 'Menyiapkan unduhan…',
+    downloading: `Menyiapkan otomatis, sekali saja… ${mb(received)} dari ${mb(MODEL_BYTES)} MB. Sementara memakai suara HP.`,
     downloaded: 'Sudah diunduh. Memuat model…',
     loading: 'Memuat model… (kalimat pertama memakai suara HP)',
     ready: 'Siap. Suara dibuat di HP, tidak ada data yang dikirim.',
@@ -224,19 +232,23 @@ function LocalVoicePanel({ status, received, error }: ReturnType<typeof localVoi
         <progress value={received} max={MODEL_BYTES} className="h-2 w-full accent-sky-500" />
       )}
       <div className="flex flex-wrap gap-2">
-        {(status === 'absent' || status === 'error') && (
-          <button type="button" onClick={() => void downloadLocalVoice()} className={button}>
-            {status === 'absent' ? `Unduh (${mb(MODEL_BYTES)} MB)` : 'Coba lagi'}
+        {status === 'error' && (
+          <button
+            type="button"
+            onClick={() => void retryLocalVoice(wantsLocalVoice)}
+            className={button}
+          >
+            Coba lagi
           </button>
         )}
         {(status === 'downloaded' || status === 'ready' || status === 'error') && (
-          <button type="button" onClick={() => void removeLocalVoice()} className={button}>
+          <button type="button" onClick={onRemove} className={button}>
             Hapus unduhan
           </button>
         )}
       </div>
       <span className="text-xs text-slate-400">
-        Model Supertonic 3 (Supertone Inc.), lisensi OpenRAIL-M. Butuh WebGPU.
+        Model Supertonic 3 (Supertone Inc.), lisensi OpenRAIL-M.
       </span>
     </div>
   );

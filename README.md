@@ -12,7 +12,7 @@ balik suara → teks. Proyek mata kuliah **Mesin Penerjemah**.
 | 1. Tangan | Kamera → titik tangan → gloss, mis. `SAYA MAKAN SUDAH` | MediaPipe, TF.js |
 | 2. Ekspresi | Wajah → emosi atau kalimat tanya | MediaPipe blendshapes |
 | 3. Interpretasi | Gloss + emosi → "Saya sudah makan." | Mode A (aturan, offline) atau Mode B (LLM) |
-| 4. Suara | Kalimat → suara sesuai emosi | Suara AI, suara lokal (Supertonic 3), atau suara HP |
+| 4. Suara | Kalimat → suara sesuai emosi | Suara lokal (Supertonic 3 di HP), cadangan suara HP |
 
 Pengenalan isyarat dan wajah berjalan di browser. **Video kamera tidak pernah dikirim ke server.**
 
@@ -25,8 +25,8 @@ npm install
 npm run dev
 ```
 
-Buka alamat `https://…` yang muncul dan abaikan peringatan sertifikat lokal. Mode B dan suara AI butuh API key: salin
-`.env.example` menjadi `.env`, lalu isi. Tanpa key, aplikasi tetap jalan dengan Mode A dan suara HP.
+Buka alamat `https://…` yang muncul dan abaikan peringatan sertifikat lokal. Mode B butuh API key: salin
+`.env.example` menjadi `.env`, lalu isi. Tanpa key, aplikasi tetap jalan dengan Mode A.
 **Jangan mengisi key di `.env.example`**, karena file itu ikut ter-commit.
 
 | Perintah | Fungsi |
@@ -46,7 +46,7 @@ Buka alamat `https://…` yang muncul dan abaikan peringatan sertifikat lokal. M
 | `src/workers/` | Deteksi tangan/wajah dan suara lokal di Web Worker |
 | `src/store/` | State global (Zustand) |
 | `src/data/` | Kosakata, leksikon, aturan Mode A, ambang emosi, nada suara |
-| `api/` | Fungsi server Vercel: `translate` (Mode B) dan `tts` (suara AI) |
+| `api/` | Fungsi server Vercel: `translate` (Mode B) |
 | `eval/` | Korpus uji dan evaluasi penerjemah |
 | `training/` | Notebook pelatihan model dan pembuat data avatar |
 | `public/` | Model, ikon, dan data avatar |
