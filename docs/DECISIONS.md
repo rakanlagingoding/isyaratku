@@ -595,3 +595,5 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
   memakai suara HP sampai pengguna menekan "Coba lagi".
 - **Batasan:** iPhone tidak memberi tahu web apakah sedang memakai data seluler, jadi unduhan juga berjalan di data seluler.
   **Belum diuji di HP.**
+- **Perbaikan keamanan:** `.vercelignore` menggantikan `.gitignore` saat upload, sehingga `.env` ikut terunggah ke sumber
+  deploy lama (tidak bisa dibuka publik, terlihat oleh anggota tim Vercel). Kini `.env` dikecualikan.
