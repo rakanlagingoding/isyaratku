@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-12-18 (Suara lokal Supertonic 3 di HP — #58; Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
+**Terakhir diperbarui:** 2026-12-19 (folder dirapikan, README baru, daftar uji HP memuat suara lokal — #59; 2026-12-18: Suara lokal Supertonic 3 di HP — #58; Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -91,6 +91,8 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 
 ## Bug dan catatan
 
+- 2026-12-19 (terbuka): "Tuli" di suara lokal kadang ditranskripsi "tulis", paling sering pada "Kamu Tuli?". Mengubah ejaan
+  tidak membantu (DECISIONS #59). Perlu didengar langsung di HP sebelum diputuskan.
 - 2026-12-17 (diperbaiki, DECISIONS #56): `api/*.ts` gagal dimuat di Node/Vercel karena impor tanpa ekstensi dan impor JSON
   tanpa atribut. Diuji di deploy: `/api/translate` dan `/api/tts` menjawab.
 - 2026-12-17: Mode B tidak stabil. 8 dari 19 panggilan lewat Vercel dan 4 dari 8 lewat server lokal gagal, sebagian besar

@@ -563,3 +563,18 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
 - **Kejelasan (Whisper, 10 kalimat, hasil browser):** F1 CER 2,3%, 7/10 sempurna. Salah: "Nama saya" → "Namasai", dan **"Saya Tuli."
   → "Saya tulis."**: kata terpenting aplikasi ini, perlu didengar sendiri di HP. M1 belum dinilai (transkripsi Groq gagal setelah
   klip ke-2; audionya ada, durasi sama dengan F1).
+
+### #59 — 2026-12-19 — Folder dirapikan lagi; ejaan khusus untuk "Tuli" tidak dipakai
+**Diminta pemilik** (merapikan dan menghapus file yang tidak berguna).
+- **Dihapus dari repo** (masih bisa dibuka lewat `git show 6e0808d:<path>`): empat rencana yang sudah selesai dikerjakan,
+  yaitu `docs/rencana/2026-11-22-fase-3.md`, `2026-11-22-fase-3-rancangan.md`, `2026-11-26-evaluasi-mode-a.md`, dan
+  `2026-11-29-f8-percakapan.md`. Keputusannya sudah ada di dokumen ini.
+- **Dihapus dari laptop** (tidak pernah masuk git): `.superpowers/`, `.claude/` (isinya satu symlink rusak),
+  `skills-lock.json`, `eval/__pycache__/`.
+- **`README.md` ditulis ulang**: sebelumnya masih petunjuk "starter kit", kini menjelaskan aplikasi, perintah, dan folder.
+- **Kode tidak dipindah.** Pemindaian `knip` tidak menemukan file atau dependency yang tidak terpakai (`helper.d.ts` hanya
+  tipe untuk `helper.js`, memang diperlukan). Tunnel Cloudflare tetap ada untuk menguji versi yang belum di-deploy.
+- **"Tuli" di suara lokal:** mengirim ejaan `tu-li` ke Supertonic diuji dan **ditolak**. Suara F1, "Saya Tuli." ejaan biasa
+  terdengar benar oleh Whisper 7 dari 8 kali; `tu-li` juga masih menjadi "tulis" pada "Kamu Tuli?" (2 dari 2, sama dengan
+  ejaan biasa) dan pada suara M1 (2 dari 3). Hasil berubah tiap kali karena Supertonic memakai derau acak. Whisper juga bisa
+  condong ke kata yang lebih umum, jadi penilaian akhir memakai telinga manusia (`docs/panduan/uji-hp.md` bagian 5).

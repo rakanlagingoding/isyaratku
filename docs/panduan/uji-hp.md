@@ -4,12 +4,14 @@ Isi kolom **Hasil** saat menguji, lalu salin angka ke tabel "Hasil metrik" di `d
 
 ## Persiapan
 
-1. `npm run build`
-2. Terminal 1: `npm run preview:tunnel`. Terminal 2: `npm run tunnel`.
-3. Buka URL `https://….trycloudflare.com` di HP. Muat ulang **2 kali** agar service worker memakai versi baru.
-4. Pengaturan: nyalakan **Mode debug**. Catat model HP, versi OS, browser: ______________________
+1. Buka **https://isyaratku-ecru.vercel.app** di HP (iPhone: Safari atau Chrome; Android: Chrome).
+2. Muat ulang **2 kali** agar service worker memakai versi terbaru.
+3. Pengaturan: nyalakan **Mode debug**. Catat model HP, versi OS, browser: ______________________
+4. Sambungkan ke Wi-Fi sebelum bagian 5 (unduhan 202 MB).
 
-Selama tunnel menyala, siapa pun yang tahu URL-nya bisa membuka aplikasi. Matikan setelah selesai.
+Kalau waktu terbatas, kerjakan bagian **5** dan **2** dulu: hasilnya menentukan suara bawaan aplikasi.
+
+Menguji perubahan yang belum di-deploy: pakai tunnel, lihat `README.md` bagian "Deploy dan uji di HP".
 
 ## 1. Gerak dan kata terkunci (DECISIONS #51)
 
@@ -36,6 +38,8 @@ pelan: turunkan. Jika terlalu cepat atau lambat terkunci: ubah `holdMs` (350) di
 | Baris kuning `hemat:` | tidak muncul | HUD | |
 | Isyarat → suara, suara AI | – | rata-rata 5 kalimat | |
 | Isyarat → suara, suara HP | ≤ 2 dtk | ganti sumber suara di Pengaturan, 5 kalimat | |
+| Isyarat → suara, suara lokal | ≤ 2 dtk | setelah bagian 5 selesai, 5 kalimat | |
+| Isyarat → suara, Mode A + suara HP | ≤ 2 dtk | pembanding tanpa internet, 5 kalimat | |
 
 Catatan: angka latensi dihitung dari chip terakhir sampai suara mulai, termasuk jeda akhir kalimat. Menekan
 **Jeda** di tengah kalimat merusak angka; muat ulang halaman sebelum mengukur.
@@ -59,7 +63,21 @@ Catatan: angka latensi dihitung dari chip terakhir sampai suara mulai, termasuk 
 | Lebih dari 10 kalimat suara AI (kuota habis) | Pindah ke suara HP, tetap bersuara | |
 | Mode pesawat setelah halaman termuat | Mode A + suara HP jalan | |
 
-## 5. Utang uji Fase 1–3 dan 5
+## 5. Suara lokal (DECISIONS #58)
+
+Pengaturan › Suara › **Suara lokal**. Uji di iPhone 13 **dan** satu HP Android.
+
+| Langkah | Lulus jika | iPhone 13 | Android |
+| --- | --- | --- | --- |
+| Buka Pengaturan | Pilihan "Suara lokal" ada. Jika tidak ada, HP tidak mendukung WebGPU: catat, lalu lewati bagian ini | | |
+| Tekan **Unduh** | Selesai sampai "Siap", tab tidak tertutup sendiri. Lama: ___ dtk | | |
+| Ucapkan 5 kalimat di Terjemah | Suara lokal yang keluar, bukan suara HP | | |
+| Tekan **Ucapkan ulang** 5 kali, hitung sampai suara terdengar | ≤ 2 dtk per kalimat | | |
+| Ucapkan `SAYA` `TULI` 5 kali, perempuan lalu laki-laki | Terdengar "Tuli", bukan "tulis": ___ / 5 dan ___ / 5 | | |
+| Berisyarat 5 menit dengan suara lokal | FPS tetap ≥ 15, tab tidak tertutup | | |
+| Mode pesawat, tutup lalu buka lagi aplikasi | Suara lokal tetap jalan | | |
+
+## 6. Utang uji Fase 1–3 dan 5
 
 | Langkah | Lulus jika | Hasil |
 | --- | --- | --- |
