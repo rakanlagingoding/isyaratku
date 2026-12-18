@@ -1,4 +1,13 @@
 import { useEffect, useReducer } from 'react';
+import { useStore } from 'zustand';
+import {
+  MODEL_BYTES,
+  checkLocalVoice,
+  downloadLocalVoice,
+  localVoiceStore,
+  prepareLocalVoice,
+  removeLocalVoice,
+} from '../lib/localVoice';
 import { onVoicesChanged, webSpeechVoiceName } from '../lib/speech';
 import { THRESHOLD_MAX, THRESHOLD_MIN, useSettingsStore } from '../store/settingsStore';
 
@@ -22,6 +31,12 @@ export default function SettingsPage() {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useEffect(() => onVoicesChanged(rerender), []);
   const phoneVoice = webSpeechVoiceName(voice);
+  const local = useStore(localVoiceStore);
+  useEffect(() => void checkLocalVoice(), []);
+  // Load the model as soon as it is chosen and on the phone, so the first sentence uses it.
+  useEffect(() => {
+    if (speechProvider === 'lokal' && local.status === 'downloaded') prepareLocalVoice();
+  }, [speechProvider, local.status]);
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4 p-4">
@@ -78,21 +93,34 @@ export default function SettingsPage() {
         {(
           [
             ['ai', 'Suara AI — lebih natural, ±5 detik, maks 10 kalimat/hari'],
+            [
+              'lokal',
+              `Suara lokal — dibuat di HP, tanpa kuota, offline (unduh ${mb(MODEL_BYTES)} MB sekali)`,
+            ],
             ['webspeech', 'Suara HP — langsung, bisa offline'],
           ] as const
-        ).map(([value, label]) => (
-          <label key={value} className="flex min-h-12 items-center gap-3 text-base text-slate-200">
-            <input
-              type="radio"
-              name="speechProvider"
-              value={value}
-              checked={speechProvider === value}
-              onChange={() => setSpeechProvider(value)}
-              className="h-5 w-5 shrink-0 accent-sky-500"
-            />
-            {label}
-          </label>
-        ))}
+        )
+          // Without WebGPU the local voice is too slow on a phone, so it is not offered.
+          .filter(([value]) => value !== 'lokal' || local.status !== 'unsupported')
+          .map(([value, label]) => (
+            <label
+              key={value}
+              className="flex min-h-12 items-center gap-3 text-base text-slate-200"
+            >
+              <input
+                type="radio"
+                name="speechProvider"
+                value={value}
+                checked={speechProvider === value}
+                onChange={() => setSpeechProvider(value)}
+                className="h-5 w-5 shrink-0 accent-sky-500"
+              />
+              {label}
+            </label>
+          ))}
+        {speechProvider === 'lokal' && local.status !== 'unsupported' && (
+          <LocalVoicePanel {...local} />
+        )}
         <span className="text-sm text-slate-400">
           Suara HP terpilih: {phoneVoice ?? 'tidak ada suara bahasa Indonesia di perangkat ini'}.
           Suara AI jatuh ke suara HP jika offline atau kuota habis.
@@ -169,5 +197,47 @@ export default function SettingsPage() {
         />
       </label>
     </section>
+  );
+}
+
+const mb = (bytes: number) => Math.round(bytes / 1e6);
+const button =
+  'min-h-12 shrink-0 rounded-xl bg-slate-700 px-3 text-sm font-semibold text-white active:bg-slate-600';
+
+function LocalVoicePanel({ status, received, error }: ReturnType<typeof localVoiceStore.getState>) {
+  const message = {
+    checking: 'Memeriksa perangkat…',
+    unsupported: '',
+    absent: `Model belum diunduh. Ukurannya ${mb(MODEL_BYTES)} MB; sebaiknya pakai Wi-Fi.`,
+    downloading: `Mengunduh… ${mb(received)} dari ${mb(MODEL_BYTES)} MB`,
+    downloaded: 'Sudah diunduh. Memuat model…',
+    loading: 'Memuat model… (kalimat pertama memakai suara HP)',
+    ready: 'Siap. Suara dibuat di HP, tidak ada data yang dikirim.',
+    error: `Gagal: ${error ?? 'tidak diketahui'}. Sementara memakai suara HP.`,
+  }[status];
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-slate-900 p-3">
+      <span role="status" className="text-sm text-slate-200">
+        {message}
+      </span>
+      {status === 'downloading' && (
+        <progress value={received} max={MODEL_BYTES} className="h-2 w-full accent-sky-500" />
+      )}
+      <div className="flex flex-wrap gap-2">
+        {(status === 'absent' || status === 'error') && (
+          <button type="button" onClick={() => void downloadLocalVoice()} className={button}>
+            {status === 'absent' ? `Unduh (${mb(MODEL_BYTES)} MB)` : 'Coba lagi'}
+          </button>
+        )}
+        {(status === 'downloaded' || status === 'ready' || status === 'error') && (
+          <button type="button" onClick={() => void removeLocalVoice()} className={button}>
+            Hapus unduhan
+          </button>
+        )}
+      </div>
+      <span className="text-xs text-slate-400">
+        Model Supertonic 3 (Supertone Inc.), lisensi OpenRAIL-M. Butuh WebGPU.
+      </span>
+    </div>
   );
 }

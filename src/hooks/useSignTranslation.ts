@@ -249,7 +249,8 @@ export function useSignTranslation(
     } else {
       // Chips made before the pause stay part of the sentence and are spoken at its end.
       segmenterRef.current?.resume(s.glosses, performance.now());
-      unlockSpeech(); // inside the tap: lets the sentence-end speech play on iOS
+      // Inside the tap: lets the sentence-end speech play on iOS (and starts loading the local voice).
+      unlockSpeech(undefined, useSettingsStore.getState().speechProvider);
       s.start();
     }
   };

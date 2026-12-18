@@ -34,6 +34,8 @@ export type ModelCacheRule = {
  *   the offline fallback.
  * - /mediapipe/*: CacheFirst in a cache named after the @mediapipe/tasks-vision version, so an upgrade
  *   (new JS in the precache) never runs against old wasm.
+ * - /assets/ort-wasm*.wasm: CacheFirst. ONNX Runtime for the local voice (29 MB, too big for the
+ *   precache); its name carries a content hash, so a cached copy never goes stale.
  */
 export function modelRuntimeCaching(mediapipeVersion: string): ModelCacheRule[] {
   const plugins = [{ cacheWillUpdate: keepOnlyRealFiles }];
@@ -47,6 +49,11 @@ export function modelRuntimeCaching(mediapipeVersion: string): ModelCacheRule[] 
       urlPattern: /^https?:\/\/[^/]+\/mediapipe\//,
       handler: 'CacheFirst',
       options: { cacheName: `isyaratku-mediapipe-${mediapipeVersion}`, plugins },
+    },
+    {
+      urlPattern: /^https?:\/\/[^/]+\/assets\/ort-wasm[^/]*\.wasm$/,
+      handler: 'CacheFirst',
+      options: { cacheName: 'isyaratku-ort', plugins },
     },
   ];
 }

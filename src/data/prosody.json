@@ -1,5 +1,5 @@
 {
-  "_note": "Emosi -> nada suara. Azure: nilai persen ke SSML <prosody pitch rate>. Gemini TTS: teks `style` sebagai speech_metadata. Web Speech: pitch = 1 + pitchPct/100, rate = 1 + ratePct/100. Kunci suara (perempuan/laki-laki) sama untuk semua provider.",
+  "_note": "Emosi -> nada suara. Azure: nilai persen ke SSML <prosody pitch rate>. Gemini TTS: teks `style` sebagai speech_metadata. Web Speech: pitch = 1 + pitchPct/100, rate = 1 + ratePct/100. Suara lokal (Supertonic): speed = 1,05 × (1 + ratePct/100), pitchPct diabaikan. Kunci suara (perempuan/laki-laki) sama untuk semua provider.",
   "azureVoices": {
     "perempuan": "id-ID-GadisNeural",
     "laki-laki": "id-ID-ArdiNeural"
@@ -7,6 +7,10 @@
   "geminiVoices": {
     "perempuan": "Kore",
     "laki-laki": "Charon"
+  },
+  "supertonicVoices": {
+    "perempuan": "F1",
+    "laki-laki": "M1"
   },
   "webSpeechVoices": {
     "_note": "Kata kunci nama suara Web Speech (tidak peka huruf besar). Tambah setelah melihat 'Suara HP terpilih' di Pengaturan.",

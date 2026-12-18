@@ -1,6 +1,6 @@
 # Rancangan: suara lokal di HP (Supertonic 3), Voicebox hanya pembanding
 
-Status: **rancangan, belum dikerjakan** (2026-12-18). Menunggu persetujuan pemilik, termasuk dependency baru.
+Status: **dibangun** (2026-12-18, DECISIONS #58). Sisa: uji terima di HP (langkah 2–4 di bawah).
 
 ## Masalah
 Suara AI sekarang (Gemini TTS, DECISIONS #42/#52) butuh ±5 dtk per kalimat dan kuota gratis hanya 10 kalimat/hari.

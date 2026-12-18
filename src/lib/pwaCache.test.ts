@@ -44,7 +44,14 @@ describe('modelRuntimeCaching', () => {
     expect(rule?.options?.cacheName).toBe('isyaratku-mediapipe-1.2.3');
   });
 
-  it('applies the real-file filter to both rules', () => {
+  it('caches the hashed ONNX Runtime wasm for the offline local voice, and nothing else in /assets', () => {
+    const rule = ruleFor('/assets/ort-wasm-simd-threaded.asyncify-AbC123.wasm');
+    expect(rule?.handler).toBe('CacheFirst');
+    expect(rule?.options.cacheName).toBe('isyaratku-ort');
+    expect(ruleFor('/assets/index-AbC123.js')).toBeUndefined();
+  });
+
+  it('applies the real-file filter to every rule', () => {
     for (const rule of modelRuntimeCaching('1.2.3')) {
       expect(rule.options?.plugins?.[0]?.cacheWillUpdate).toBe(keepOnlyRealFiles);
     }

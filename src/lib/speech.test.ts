@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   AI_VOICE_TIMEOUT_MS,
+  LOCAL_VOICE_TIMEOUT_MS,
   isSpeechSupported,
+  localSpeed,
   pickVoice,
   prosodyFor,
   speak,
@@ -312,5 +314,102 @@ describe('speak with Azure', () => {
     unlockSpeech(env);
     expect(audio.src).toMatch(/^data:audio\/wav/);
     expect(audio.play).toHaveBeenCalled();
+  });
+});
+
+describe('speak with the local voice', () => {
+  function localEnv(ready: boolean, synthLocal: (signal: AbortSignal) => Promise<Blob>) {
+    const base = fakeEnv([{ lang: 'id-ID', name: 'id' }]);
+    const audio = {
+      src: '',
+      play: vi.fn(() => Promise.resolve()),
+      pause: vi.fn(),
+      onended: null as null | (() => void),
+      onerror: null as null | (() => void),
+    };
+    const local = {
+      ready: () => ready,
+      prepare: vi.fn(),
+      synth: vi.fn((_t: string, _v: string, _s: number, signal: AbortSignal) => synthLocal(signal)),
+    };
+    const fetchSpy = vi.fn();
+    const env = {
+      ...base.env,
+      fetchImpl: fetchSpy,
+      audio,
+      objectUrl: { create: () => 'blob:1', revoke: () => {} },
+      online: () => true,
+      state: { azureOff: false },
+      local,
+    } as unknown as SpeechEnv; // fakes implement only what speech.ts uses
+    return { ...base, env, audio, local, fetchSpy };
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const wav = () => Promise.resolve(new Blob([new Uint8Array([1])], { type: 'audio/wav' }));
+
+  it('emotion changes the speed only, from the same rate as Web Speech', () => {
+    expect(localSpeed('netral')).toBeCloseTo(1.05 * prosodyFor('netral').rate);
+    expect(localSpeed('marah')).toBeGreaterThan(localSpeed('sedih'));
+  });
+
+  it('plays the on-device audio with the chosen voice and never calls the server', async () => {
+    const { env, audio, local, fetchSpy, spoken } = localEnv(true, wav);
+    let started = 0;
+    expect(
+      speak('Halo', { provider: 'lokal', voice: 'laki-laki', onStart: () => started++ }, env),
+    ).toBe(true);
+    await flush();
+    expect(local.synth).toHaveBeenCalledWith(
+      'Halo',
+      'laki-laki',
+      localSpeed('netral'),
+      expect.anything(),
+    );
+    expect(audio.play).toHaveBeenCalled();
+    expect(started).toBe(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(spoken).toHaveLength(0);
+  });
+
+  it('uses the phone voice and starts loading while the model is not ready', () => {
+    const { env, local, spoken } = localEnv(false, wav);
+    speak('Halo', { provider: 'lokal' }, env);
+    expect(local.prepare).toHaveBeenCalled();
+    expect(local.synth).not.toHaveBeenCalled();
+    expect(spoken[0]?.text).toBe('Halo');
+  });
+
+  it('falls back to the phone voice when the model fails', async () => {
+    const { env, spoken } = localEnv(true, () => Promise.reject(new Error('gpu lost')));
+    speak('Halo', { provider: 'lokal' }, env);
+    await flush();
+    expect(spoken[0]?.text).toBe('Halo');
+  });
+
+  it('falls back to the phone voice after the local voice timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = (signal: AbortSignal) =>
+        new Promise<Blob>((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('aborted'))),
+        );
+      const { env, spoken } = localEnv(true, hanging);
+      speak('Halo', { provider: 'lokal' }, env);
+      await vi.advanceTimersByTimeAsync(LOCAL_VOICE_TIMEOUT_MS - 1);
+      expect(spoken).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(spoken[0]?.text).toBe('Halo');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('unlockSpeech starts loading the model only when the local voice is chosen', () => {
+    const chosen = localEnv(false, wav);
+    unlockSpeech(chosen.env, 'lokal');
+    expect(chosen.local.prepare).toHaveBeenCalled();
+    const other = localEnv(false, wav);
+    unlockSpeech(other.env, 'ai');
+    expect(other.local.prepare).not.toHaveBeenCalled();
   });
 });

@@ -542,3 +542,24 @@ uji HP. DNS Cloudflare quick tunnel baru terbit setelah lebih dari 2 menit pada 
   5 dari 5 ulangan). Sesudahnya Gemini 5/5 "Tuli", Groq 5/5 benar makna tetapi 2 kali huruf kecil.
 - **Skor** (72 pasangan, Gemini): semua 85,33 / 92,93 · mudah 89,60 / 95,38 · sulit 69,00 / 83,17 (BLEU / chrF).
   `npm run eval` hanya menilai Gemini; Groq dinilai lengkap di Tahap 3.
+
+### #58 — 2026-12-18 — "Suara lokal": Supertonic 3 di HP lewat WebGPU (pilihan ketiga, bawaan tetap suara AI)
+**Disetujui pemilik**, termasuk dependency baru `onnxruntime-web` 1.31.1 (MIT; TF.js tidak bisa memuat ONNX). Rancangan dan
+hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
+- **Model:** `huwaiza/supertonic-3-fp16-onnx`, revisi dipatok `e79b16d2`, 8 berkas = 202 MB (hanya suara F1 dan M1). Lisensi
+  bobot OpenRAIL-M, dicantumkan di Pengaturan. `helper.js` contoh web Supertonic (MIT) disalin ke `src/lib/supertonic/`.
+- **Unduhan** hanya saat pengguna menekan "Unduh", langsung dari Hugging Face ke Cache Storage (`isyaratku-voice-e79b16d2`),
+  dialirkan tanpa ditahan di memori. Tiap berkas dicek ukurannya; berkas terpotong dibuang dan "Coba lagi" melanjutkan.
+  Tidak lewat Vercel (batas 100 MB). Tidak ada data pengguna yang keluar dari HP.
+- **Jalan di Web Worker** (`src/workers/tts.worker.ts`), hanya WebGPU, 1 thread WASM (tanpa header COOP/COEP). Tanpa WebGPU
+  pilihan ini disembunyikan. Model dimuat saat dipilih di Pengaturan atau saat "Mulai"; selama memuat, kalimat memakai suara HP.
+- **Emosi:** `speed = 1,05 × (1 + ratePct/100)` dari `prosody.json`; Supertonic tidak punya pengatur nada, jadi `pitchPct`
+  diabaikan. **Batas waktu 6 dtk** (rancangan menyebut 4 dtk): terukur 0,8 dtk di laptop, tetapi HP belum diukur; batas ini
+  hanya menangkap HP yang macet, lalu jatuh ke suara HP.
+- **Offline:** wasm ONNX Runtime (29 MB, nama berhash) disimpan service worker di cache `isyaratku-ort` (CacheFirst), tidak
+  di-precache, jadi pengguna lain tidak ikut mengunduhnya.
+- **Diverifikasi 2026-12-18, Chrome laptop (RTX 2050):** build produksi: unduh + muat 40 dtk; dibuka ulang offline siap dalam
+  9 dtk. Per kalimat median 0,8 dtk (maks 1,5), `speak()` sampai suara terdengar 1,3 dtk. **Belum diuji di HP.**
+- **Kejelasan (Whisper, 10 kalimat, hasil browser):** F1 CER 2,3%, 7/10 sempurna. Salah: "Nama saya" → "Namasai", dan **"Saya Tuli."
+  → "Saya tulis."**: kata terpenting aplikasi ini, perlu didengar sendiri di HP. M1 belum dinilai (transkripsi Groq gagal setelah
+  klip ke-2; audionya ada, durasi sama dengan F1).

@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-12-18 (Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
+**Terakhir diperbarui:** 2026-12-18 (Suara lokal Supertonic 3 di HP — #58; Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -61,6 +61,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] F7: `StageBar` 4 tahap + layout Terjemah (2026-11-26; tahap aktif: warna + ● + `aria-current`, ketuk = detail; Ekspresi belum aktif sampai F13; dicek 360 px)
 - [x] F7: `TranslationText` — kata tambahan penerjemah digaris bawah (`addedWords.ts`, Mode A dan B) (2026-11-30, DECISIONS #46)
 - [x] F7: `EmotionBadge` — kotak wajah + label emosi digambar di kanvas kamera (`drawFaceBox`), Terjemah + Percakapan (2026-11-30, #47)
+- [x] Suara lokal (pilihan ketiga di Pengaturan): Supertonic 3 fp16 di HP lewat WebGPU, unduh 202 MB sekali, offline, tanpa kuota (2026-12-18, DECISIONS #58). Laptop: 0,8 dtk/kalimat. **Belum diuji di HP:** WebGPU di iPhone 13 / Android, kecepatan, memori
 - [x] F11 sebagian: pilihan suara Perempuan/Laki-laki (`settingsStore.voice`) + sumber suara HP/AI (`speechProvider`) + nama suara HP terpilih di Pengaturan (2026-11-28)
 - [x] F8 Percakapan: isyarat → kalimat bersuara + bubble, mikrofon tahan-untuk-bicara (`stt.ts`, id-ID), riwayat sesi + Hapus riwayat; pipeline isyarat dibagi lewat `useSignTranslation` (2026-11-30, DECISIONS #46). Dicek di 360 px (headless). **Belum diuji di HP:** STT di Chrome Android, izin mikrofon ditolak, offline
 - [x] F11: ambang keyakinan 0,5–0,95 (slider, dipakai segmenter + petunjuk) (2026-11-30). Provider/suara/mode penerjemah sudah ada sebelumnya

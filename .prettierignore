@@ -6,3 +6,5 @@ package-lock.json
 docs/examples
 src/data
 eval
+# Copied verbatim from Supertonic; kept identical to upstream for diffing
+src/lib/supertonic/helper.js
