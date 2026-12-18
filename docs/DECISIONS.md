@@ -578,3 +578,5 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
   terdengar benar oleh Whisper 7 dari 8 kali; `tu-li` juga masih menjadi "tulis" pada "Kamu Tuli?" (2 dari 2, sama dengan
   ejaan biasa) dan pada suara M1 (2 dari 3). Hasil berubah tiap kali karena Supertonic memakai derau acak. Whisper juga bisa
   condong ke kata yang lebih umum, jadi penilaian akhir memakai telinga manusia (`docs/panduan/uji-hp.md` bagian 5).
+- **Suara laki-laki tetap M1** (dipilih pemilik 2026-12-19 setelah mendengar M1–M5 dengan teks yang sama). Whisper menangkap
+  semua kata dengan benar di kelima suara, termasuk setiap "Tuli" (satu teks, satu kali per suara).
