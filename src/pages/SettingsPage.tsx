@@ -37,7 +37,7 @@ export default function SettingsPage() {
   const phoneVoice = webSpeechVoiceName(voice);
   const local = useStore(localVoiceStore);
   useEffect(() => void ensureLocalVoice(wantsLocalVoice), [speechProvider]);
-  // Without WebGPU the local voice is too slow on a phone: not offered, the phone voice speaks.
+  // Phones lack the memory for the local voice (DECISIONS #61): not offered, the phone voice speaks.
   const localOffered = local.status !== 'unsupported';
 
   return (
@@ -94,7 +94,7 @@ export default function SettingsPage() {
         ))}
         {(
           [
-            ['lokal', 'Suara lokal — lebih natural, dibuat di HP, bisa offline'],
+            ['lokal', 'Suara lokal — lebih natural, dibuat di perangkat, bisa offline'],
             ['webspeech', 'Suara HP — langsung, bisa offline'],
           ] as const
         )
@@ -126,7 +126,7 @@ export default function SettingsPage() {
         )}
         <span className="text-sm text-slate-400">
           Suara HP terpilih: {phoneVoice ?? 'tidak ada suara bahasa Indonesia di perangkat ini'}.
-          {!localOffered && ' Suara lokal tidak tersedia: browser ini tidak mendukung WebGPU.'}
+          {!localOffered && ' Suara lokal hanya tersedia di laptop, karena butuh memori besar.'}
         </span>
       </fieldset>
 
@@ -220,7 +220,7 @@ function LocalVoicePanel({
     downloading: `Menyiapkan otomatis, sekali saja… ${mb(received)} dari ${mb(MODEL_BYTES)} MB. Sementara memakai suara HP.`,
     downloaded: 'Sudah diunduh. Memuat model…',
     loading: 'Memuat model… (kalimat pertama memakai suara HP)',
-    ready: 'Siap. Suara dibuat di HP, tidak ada data yang dikirim.',
+    ready: 'Siap. Suara dibuat di perangkat ini, tidak ada data yang dikirim.',
     error: `Gagal: ${error ?? 'tidak diketahui'}. Sementara memakai suara HP.`,
   }[status];
   return (

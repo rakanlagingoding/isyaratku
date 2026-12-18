@@ -8,6 +8,7 @@ import {
   LOAD_STRIKES,
   downloadLocalVoice,
   ensureLocalVoice,
+  isPhone,
   localVoiceStore,
   prepareLocalVoice,
   removeLocalVoice,
@@ -34,7 +35,7 @@ function fakeDeps(opts: { webGpu?: boolean; sizes?: Record<string, number> } = {
       const bytes = opts.sizes?.[path] ?? MODEL_FILES.find((f) => f.path === path)!.bytes;
       return new Response(new Uint8Array(bytes));
     },
-    hasWebGpu: async () => opts.webGpu ?? true,
+    canRun: async () => opts.webGpu ?? true,
   } as unknown as Parameters<typeof checkLocalVoice>[0]; // fakes implement only what is used
   return { deps, store, fetched };
 }
@@ -53,9 +54,22 @@ describe('localVoice', () => {
     expect(supertonicVoice('laki-laki')).toBe('M1');
   });
 
-  it('is not offered without WebGPU', async () => {
-    await checkLocalVoice(fakeDeps({ webGpu: false }).deps);
+  it('is not offered where it cannot run, and frees an earlier download', async () => {
+    const { deps, store } = fakeDeps({ webGpu: false });
+    store.set(MODEL_BASE + 'onnx/tts.json', new Response('x'));
+    await checkLocalVoice(deps);
     expect(localVoiceStore.getState().status).toBe('unsupported');
+    expect(store.size).toBe(0);
+  });
+
+  it('treats phones and tablets as too small for the model', () => {
+    const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/130';
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605';
+    expect(isPhone({ userAgent: ios, maxTouchPoints: 5 })).toBe(true);
+    expect(isPhone({ userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 })).toBe(true);
+    expect(isPhone({ userAgent: mac, maxTouchPoints: 5 })).toBe(true); // iPad
+    expect(isPhone({ userAgent: mac, maxTouchPoints: 0 })).toBe(false);
+    expect(isPhone({ userAgent: 'Windows NT 10.0', maxTouchPoints: 10 })).toBe(false);
   });
 
   it('downloads every file once, then reports it as downloaded', async () => {

@@ -597,3 +597,11 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
   **Belum diuji di HP.**
 - **Perbaikan keamanan:** `.vercelignore` menggantikan `.gitignore` saat upload, sehingga `.env` ikut terunggah ke sumber
   deploy lama (tidak bisa dibuka publik, terlihat oleh anggota tim Vercel). Kini `.env` dikecualikan.
+
+### #61 — 2026-12-19 — Suara lokal dimatikan di HP: iPhone 13 memuat ulang terus
+**Laporan pemilik** (iPhone 13, versi #60): halaman memuat ulang berulang kali dan muncul "Model deteksi tangan gagal dimuat".
+- **Penyebab:** memori. Terukur di Chrome laptop, kamera + model tangan + wajah: puncak 650 MB; ditambah suara lokal: 1.402 MB.
+  Laporan WebKit menyebut batas sekitar 1,5 GB per halaman di iPhone. Kesimpulan dari pengukuran laptop dan waktu
+  munculnya masalah; memori di iPhone sendiri tidak diukur.
+- **Pengaman #60 tidak cukup:** hitungannya dihapus saat model "Siap", jadi crash sesudah itu tidak pernah terhitung.
+- **Perbaikan:** di HP dan tablet suara lokal tidak dimuat; sisa unduhan 202 MB dihapus; suara HP dipakai. Laptop tidak berubah.

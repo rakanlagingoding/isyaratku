@@ -27,7 +27,7 @@ export const MODEL_BYTES = MODEL_FILES.reduce((n, f) => n + f.bytes, 0);
 
 export type LocalVoiceStatus =
   | 'checking'
-  | 'unsupported' // no WebGPU: WASM is too slow on a phone (docs/rencana/2026-12-18-suara-lokal.md)
+  | 'unsupported' // a phone (too little memory) or no WebGPU (WASM is too slow)
   | 'absent'
   | 'downloading'
   | 'downloaded'
@@ -50,14 +50,23 @@ export const supertonicVoice = (gender: VoiceGender): string => prosody.superton
 type Deps = {
   caches: Pick<CacheStorage, 'open' | 'delete'>;
   fetchImpl: typeof fetch;
-  hasWebGpu: () => Promise<boolean>;
+  canRun: () => Promise<boolean>;
 };
+
+/**
+ * Camera + hand model + this voice peak at 1.4 GB (0.65 GB without the voice). Safari kills a page
+ * near 1.5 GB, which put an iPhone 13 in a reload loop (DECISIONS #61). iPadOS reports "Macintosh".
+ */
+export const isPhone = (nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>) =>
+  /iPhone|iPad|iPod|Android/.test(nav.userAgent) ||
+  (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 
 function browserDeps(): Deps {
   return {
     caches: globalThis.caches,
     fetchImpl: (input, init) => fetch(input, init),
-    hasWebGpu: async () => {
+    canRun: async () => {
+      if (isPhone(navigator)) return false;
       // Not in the DOM typings used here; a missing or failing adapter means no WebGPU.
       const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
       return Boolean(gpu && (await gpu.requestAdapter().catch(() => null)));
@@ -74,7 +83,9 @@ async function isDownloaded(deps: Deps): Promise<boolean> {
 /** Sets the first status: unsupported, absent or downloaded. Safe to call more than once. */
 export async function checkLocalVoice(deps: Deps = browserDeps()): Promise<void> {
   if (localVoiceStore.getState().status !== 'checking') return;
-  const supported = Boolean(deps.caches) && (await deps.hasWebGpu());
+  const supported = Boolean(deps.caches) && (await deps.canRun());
+  // Frees the 202 MB a phone downloaded before #61.
+  if (!supported) await deps.caches?.delete(VOICE_CACHE);
   const found = supported && (await isDownloaded(deps));
   // A second check may finish after the first one already started the download.
   if (localVoiceStore.getState().status !== 'checking') return;

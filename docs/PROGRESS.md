@@ -62,7 +62,7 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 - [x] F7: `TranslationText` — kata tambahan penerjemah digaris bawah (`addedWords.ts`, Mode A dan B) (2026-11-30, DECISIONS #46)
 - [x] F7: `EmotionBadge` — kotak wajah + label emosi digambar di kanvas kamera (`drawFaceBox`), Terjemah + Percakapan (2026-11-30, #47)
 - [x] Suara lokal (pilihan ketiga di Pengaturan): Supertonic 3 fp16 di HP lewat WebGPU, unduh 202 MB sekali, offline, tanpa kuota (2026-12-18, DECISIONS #58). Laptop: 0,8 dtk/kalimat. **Belum diuji di HP:** WebGPU di iPhone 13 / Android, kecepatan, memori
-- [x] Suara lokal jadi bawaan, terunduh otomatis, pengaman crash; suara AI (`api/tts.ts`) dihapus (2026-12-19, DECISIONS #60). **Belum diuji di HP**
+- [x] Suara lokal jadi bawaan, terunduh otomatis, pengaman crash; suara AI (`api/tts.ts`) dihapus (2026-12-19, DECISIONS #60). Hanya laptop sejak #61
 - [x] F11 sebagian: pilihan suara Perempuan/Laki-laki (`settingsStore.voice`) + sumber suara HP/AI (`speechProvider`) + nama suara HP terpilih di Pengaturan (2026-11-28)
 - [x] F8 Percakapan: isyarat → kalimat bersuara + bubble, mikrofon tahan-untuk-bicara (`stt.ts`, id-ID), riwayat sesi + Hapus riwayat; pipeline isyarat dibagi lewat `useSignTranslation` (2026-11-30, DECISIONS #46). Dicek di 360 px (headless). **Belum diuji di HP:** STT di Chrome Android, izin mikrofon ditolak, offline
 - [x] F11: ambang keyakinan 0,5–0,95 (slider, dipakai segmenter + petunjuk) (2026-11-30). Provider/suara/mode penerjemah sudah ada sebelumnya
@@ -92,6 +92,8 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 
 ## Bug dan catatan
 
+- 2026-12-19 (uji iPhone 13, versi #60): halaman memuat ulang terus + "Model deteksi tangan gagal dimuat". Penyebab: suara lokal
+  melipatgandakan memori (650 MB → 1.402 MB). Suara lokal dimatikan di HP (DECISIONS #61). Perlu uji ulang di HP.
 - 2026-12-19 (terbuka): "Tuli" di suara lokal kadang ditranskripsi "tulis", paling sering pada "Kamu Tuli?". Mengubah ejaan
   tidak membantu (DECISIONS #59). Perlu didengar langsung di HP sebelum diputuskan.
 - 2026-12-17 (diperbaiki, DECISIONS #56): `api/*.ts` gagal dimuat di Node/Vercel karena impor tanpa ekstensi dan impor JSON
