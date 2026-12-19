@@ -16,10 +16,11 @@ export default function TranslationText({ sentence, glosses }: Props) {
   const anyAdded = parts.some((p) => p.added);
   return (
     <>
-      <p className="text-3xl font-bold text-white">
+      {/* A new sentence is a new element, so it fades in (index.css .appear). */}
+      <p key={sentence} className="appear text-[1.75rem] leading-9 font-bold tracking-[-0.015em]">
         {parts.map((p, i) =>
           p.added ? (
-            <u key={i} className="decoration-sky-400 decoration-2 underline-offset-4">
+            <u key={i} className="decoration-tint decoration-2 underline-offset-4">
               {p.text}
             </u>
           ) : (
@@ -27,9 +28,7 @@ export default function TranslationText({ sentence, glosses }: Props) {
           ),
         )}
       </p>
-      {anyAdded && (
-        <p className="mt-1 text-xs text-slate-400">Garis bawah: kata tambahan penerjemah</p>
-      )}
+      {anyAdded && <p className="mt-1 text-xs text-sub">Garis bawah: kata tambahan penerjemah</p>}
     </>
   );
 }

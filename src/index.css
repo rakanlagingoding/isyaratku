@@ -1,13 +1,26 @@
 @import 'tailwindcss';
 
+/* iOS look (DECISIONS #63): grouped gray background, white cards, one blue tint. */
+@theme {
+  --color-bg: #f2f2f7;
+  --color-card: #ffffff;
+  --color-fill: #e3e3e8;
+  --color-line: #dcdce1;
+  --color-ink: #000000;
+  --color-sub: #5f5f66;
+  --color-tint: #0062d6;
+  --color-danger: #c9211a;
+  --color-warn: #8a4b00;
+  --color-stage: #cfe5ff;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Height of the floating tab bar with its margins; pages scroll under it. */
+  --tabbar: calc(4.75rem + max(0.75rem, env(safe-area-inset-bottom)));
 }
 
 html,
@@ -15,7 +28,7 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background-color: #0f172a;
+  background-color: var(--color-bg);
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -32,4 +45,167 @@ h3 {
 p,
 li {
   text-wrap: pretty;
+}
+button,
+nav a {
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+@layer components {
+  .large-title {
+    font-size: 2.125rem;
+    line-height: 2.5625rem;
+    font-weight: 700;
+    letter-spacing: -0.018em;
+  }
+  .card {
+    border-radius: 20px;
+    background: var(--color-card);
+  }
+
+  /* Answers the finger at once; the release eases back. */
+  .press {
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 200ms ease-out;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .btn {
+    min-height: 3rem;
+    border-radius: 14px;
+    padding-inline: 0.75rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    background: var(--color-fill);
+    color: var(--color-ink);
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 200ms ease-out;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  .btn-tint {
+    background: var(--color-tint);
+    color: #ffffff;
+  }
+
+  .segmented {
+    display: grid;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 15px;
+    background: var(--color-fill);
+  }
+  .segment {
+    min-height: 3rem;
+    border-radius: 12px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    transition:
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .segment[aria-checked='true'] {
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.16);
+  }
+
+  /* Never put this over the live camera: blurring video every frame is costly on a phone. */
+  .glass {
+    background: rgb(255 255 255 / 0.72);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.9);
+  }
+
+  /* Content that arrives: chips, bubbles, details. Only the entrance is animated. */
+  .appear {
+    transition:
+      opacity 240ms ease-out,
+      transform 240ms var(--ease-out);
+  }
+  @starting-style {
+    .appear {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+  }
+
+  /* iOS switch and the list checkmark, drawn on the native inputs so keyboard and screen reader work. */
+  .switch {
+    appearance: none;
+    position: relative;
+    width: 51px;
+    height: 31px;
+    flex-shrink: 0;
+    border-radius: 16px;
+    background: #8e8e93;
+    transition: background-color 200ms ease-out;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 0.2);
+    transition: transform 240ms var(--ease-out);
+  }
+  .switch:checked {
+    background: #248a3d;
+  }
+  .switch:checked::after {
+    transform: translateX(20px);
+  }
+  .check {
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 6px;
+  }
+  .check:checked {
+    background: var(--color-tint);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12l5 5L18 6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-tint);
+  outline-offset: 2px;
+}
+.row:has(:focus-visible) {
+  outline: 3px solid var(--color-tint);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press,
+  .btn,
+  .appear,
+  .switch::after {
+    transition-property: opacity, background-color;
+  }
+  .press:active:not(:disabled),
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: #ffffff;
+    backdrop-filter: none;
+  }
 }

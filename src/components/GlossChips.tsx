@@ -10,12 +10,12 @@ export default function GlossChips({ glosses, onRemove }: Props) {
       {glosses.map((gloss, i) => {
         const word = fingerspellToWord(gloss);
         return (
-          <li key={`${gloss}-${i}`}>
+          <li key={`${gloss}-${i}`} className="appear">
             <button
               type="button"
               onClick={() => onRemove(i)}
               aria-label={`Hapus ${word}`}
-              className="min-h-12 rounded-full bg-sky-500 px-4 text-lg font-semibold text-slate-950 shadow active:bg-sky-400"
+              className="press min-h-12 rounded-full bg-white px-4 text-lg font-semibold shadow"
             >
               {word}
             </button>

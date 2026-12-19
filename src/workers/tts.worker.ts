@@ -9,6 +9,7 @@ import {
   writeWavFile,
   type Style,
 } from '../lib/supertonic/helper.js';
+import { TOTAL_STEP } from '../lib/voiceModel';
 
 export type ToTtsWorker =
   | { type: 'load'; base: string; cacheName: string }
@@ -19,9 +20,6 @@ export type FromTtsWorker =
   | { type: 'error'; message: string }
   | { type: 'audio'; id: number; wav: ArrayBuffer }
   | { type: 'failed'; id: number; message: string };
-
-// Denoising steps: the Supertonic web demo default; fewer is faster but rougher.
-const TOTAL_STEP = 8;
 
 // Typed by hand: the project tsconfig has no WebWorker lib.
 const scope = self as unknown as {

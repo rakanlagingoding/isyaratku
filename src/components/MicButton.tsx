@@ -40,18 +40,14 @@ export default function MicButton({ supported, listening, onStart, onStop }: Pro
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onContextMenu={(e) => e.preventDefault()} // long press on Android opens a menu otherwise
-        className={`min-h-12 w-full touch-none rounded-xl px-2 text-base font-semibold select-none ${
-          !supported
-            ? 'bg-slate-800 text-slate-400'
-            : listening
-              ? 'bg-red-500 text-white'
-              : 'bg-sky-500 text-slate-950 active:bg-sky-400'
+        className={`btn w-full touch-none ${
+          !supported ? 'text-sub' : listening ? 'bg-danger text-white' : 'btn-tint'
         }`}
       >
         {listening ? 'Mendengarkan…' : 'Tahan untuk bicara'}
       </button>
       {!supported && (
-        <p className="mt-1 text-xs text-amber-300">
+        <p className="mt-1 text-xs text-warn">
           Browser ini tidak mendukung pengenalan suara. Pakai Chrome di Android.
         </p>
       )}

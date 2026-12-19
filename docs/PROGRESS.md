@@ -3,7 +3,7 @@
 Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi tanggal, catat bug.
 
 **Fase aktif:** Fase 7 (ekspresi, suara, 4 tahap, percakapan). Utang uji HP Fase 1–3 dan 5 masih terbuka.
-**Terakhir diperbarui:** 2026-12-19 (suara lokal jadi bawaan + terunduh otomatis, suara AI dihapus — #60; folder dirapikan, README baru, daftar uji HP memuat suara lokal — #59; 2026-12-18: Suara lokal Supertonic 3 di HP — #58; Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
+**Terakhir diperbarui:** 2026-12-19 (tampilan iOS + avatar baru — #63; suara di HP lewat server — #62; suara lokal dimatikan di HP — #61; suara lokal jadi bawaan + terunduh otomatis, suara AI dihapus — #60; folder dirapikan, README baru, daftar uji HP memuat suara lokal — #59; 2026-12-18: Suara lokal Supertonic 3 di HP — #58; Mode B: model dipatok + panggilan cadangan — #57; 2026-12-17: `api/` siap Vercel — #56; 2026-12-16: halaman Belajar: avatar 63 kata — #55; 2026-12-01: suara AI bawaan + perbaikan review + folder dirapikan — #52–#54; eval Mode B diulang; 2026-11-30: mode hemat FPS + alat ukur FPS/latensi — DECISIONS #49; ekspresi wajah aktif lagi + kotak/label emosi + kalibrasi wajah netral — DECISIONS #47; F8, F7, F11 — #46; laju deteksi — #45)
 
 ## Fase 1 — Fondasi (23–29 Nov 2026)
 
@@ -54,6 +54,9 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 ## Fase 7 — Ekspresi, suara, 4 tahap, percakapan (4–10 Jan)
 
 - [x] Ekspresi wajah **aktif lagi** (2026-11-30, DECISIONS #47 mengganti #39): bawaan nyala, sakelar di Pengaturan
+- [x] Tampilan gaya iOS di semua halaman + avatar "Boneka lembut" dengan 3 ekspresi (2026-12-19, DECISIONS #63); dicek di emulasi 360 dan 390 px
+- [x] Suara HP lewat `api/speak.ts`, tanpa unduhan (2026-12-19, DECISIONS #62); diukur di Vercel
+- [ ] Uji #62 dan #63 di iPhone 13 (`docs/panduan/uji-hp.md` bagian 5)
 - [x] F13: `emotion.ts` (`toEmotion` + `FaceTracker` ringkasan kalimat) + 10 unit test blendshapes sintetis; FaceLandmarker di worker tangan tiap 3 frame (tanpa `face.ts` terpisah, DECISIONS #36); tahap Ekspresi menampilkan emosi live (2026-11-27). Belum diuji di HP: FPS ≥ 15 tangan + wajah, deteksi ≤ 0,5 dtk. Kalibrasi wajah netral → F11
 - [x] Emosi ke translator Mode A: R9 (alis naik → `?`) lewat `takeSentence(face)`; emosi kalimat → nada suara `speak` (2026-11-27)
 - [x] Emosi + isQuestion di prompt Mode B (2026-11-27; `buildGeminiRequest` di `src/lib/translator/llm.ts`)

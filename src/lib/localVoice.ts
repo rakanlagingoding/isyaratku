@@ -4,25 +4,15 @@
 
 import { createStore } from 'zustand/vanilla';
 import prosody from '../data/prosody.json';
+import { MODEL_BASE, MODEL_FILES, MODEL_REVISION } from './voiceModel';
+import { warmServerVoice } from './serverVoice';
 import type { VoiceGender } from '../types';
 import type { FromTtsWorker, ToTtsWorker } from '../workers/tts.worker';
 
-const REVISION = 'e79b16d25508550032e0c376e7658957aef681c0';
-export const MODEL_BASE = `https://huggingface.co/huwaiza/supertonic-3-fp16-onnx/resolve/${REVISION}/`;
+export { MODEL_BASE, MODEL_FILES };
 /** Named after the revision, so a new model never mixes with old files. */
-export const VOICE_CACHE = `isyaratku-voice-${REVISION.slice(0, 8)}`;
+export const VOICE_CACHE = `isyaratku-voice-${MODEL_REVISION.slice(0, 8)}`;
 
-/** Every file the worker needs, with its exact size (checked after download). */
-export const MODEL_FILES = [
-  { path: 'onnx/tts.json', bytes: 8253 },
-  { path: 'onnx/unicode_indexer.json', bytes: 277676 },
-  { path: 'voice_styles/F1.json', bytes: 292046 },
-  { path: 'voice_styles/M1.json', bytes: 291748 },
-  { path: 'onnx/duration_predictor.onnx', bytes: 3700147 },
-  { path: 'onnx/text_encoder.onnx', bytes: 18426612 },
-  { path: 'onnx/vocoder.onnx', bytes: 50747682 },
-  { path: 'onnx/vector_estimator.onnx', bytes: 128373769 },
-] as const;
 export const MODEL_BYTES = MODEL_FILES.reduce((n, f) => n + f.bytes, 0);
 
 export type LocalVoiceStatus =
@@ -193,6 +183,7 @@ export function prepareLocalVoice(): void {
   const { status } = localVoiceStore.getState();
   // Opened straight on Terjemah: Settings never ran the check, so run it here first.
   if (status === 'checking') return void checkLocalVoice().then(prepareLocalVoice);
+  if (status === 'unsupported') return void warmServerVoice();
   if (status !== 'downloaded') return;
   const strikes = Number(localStorage.getItem(LOAD_STRIKES));
   if (strikes >= MAX_STRIKES) {
@@ -227,6 +218,9 @@ function failWorker(message: string) {
 }
 
 const post = (msg: ToTtsWorker) => worker?.postMessage(msg);
+
+/** This device cannot run the model, so our server makes the voice (DECISIONS #62). */
+export const usesServerVoice = () => localVoiceStore.getState().status === 'unsupported';
 
 export const isLocalVoiceReady = () => localVoiceStore.getState().status === 'ready';
 

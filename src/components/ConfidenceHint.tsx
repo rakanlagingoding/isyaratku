@@ -16,7 +16,7 @@ export default function ConfidenceHint({ label, confidence, threshold, pause }: 
   return (
     <p
       className={`rounded-full px-4 py-1 text-lg font-semibold ${
-        steady ? 'bg-emerald-500/90 text-slate-950' : 'bg-black/70 text-amber-300'
+        steady ? 'bg-[#30d158] text-black' : 'bg-black/70 text-[#ffd60a]'
       }`}
     >
       {steady

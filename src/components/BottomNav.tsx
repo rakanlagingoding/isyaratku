@@ -60,7 +60,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="border-t border-slate-800 bg-slate-950 pb-[env(safe-area-inset-bottom)]"
+      className="glass absolute inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] mx-auto max-w-md rounded-full px-1.5 shadow-[0_8px_28px_rgb(0_0_0/0.14)]"
     >
       <ul className="grid grid-cols-4">
         {NAV_ITEMS.map((item) => (
@@ -69,8 +69,8 @@ export default function BottomNav() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex min-h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium ${
-                  isActive ? 'text-sky-400' : 'text-slate-400 active:text-slate-200'
+                `flex min-h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold ${
+                  isActive ? 'text-tint' : 'text-sub active:text-ink'
                 }`
               }
             >

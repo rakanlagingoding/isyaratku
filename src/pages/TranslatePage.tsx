@@ -20,6 +20,22 @@ const CALIBRATION_TEXT = {
   failed: 'Wajah tidak terlihat. Hadapkan wajah ke kamera, lalu coba lagi.',
 } as const;
 
+const Icon = ({ d }: { d: string }) => (
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d={d} />
+  </svg>
+);
+
 // F7: letters (fingerspelling) or words (signs) -> chips -> sentence -> voice, shown as the
 // 4-stage StageBar. The pipeline itself lives in useSignTranslation (shared with Percakapan).
 export default function TranslatePage() {
@@ -51,11 +67,11 @@ export default function TranslatePage() {
           type="button"
           onClick={sign.startCalibration}
           disabled={sign.calibration === 'running'}
-          className="min-h-12 rounded-xl bg-sky-500 px-3 font-semibold text-slate-950 active:bg-sky-400 disabled:opacity-50"
+          className="btn btn-tint"
         >
           {calibrated ? 'Kalibrasi ulang wajah netral' : 'Kalibrasi wajah netral'}
         </button>
-        <span className="text-sm text-slate-400">
+        <span className="text-sm text-sub">
           {CALIBRATION_TEXT[sign.calibration] ||
             (calibrated ? 'Sudah dikalibrasi.' : 'Belum dikalibrasi: tatap kamera 2 detik.')}
         </span>
@@ -88,9 +104,12 @@ export default function TranslatePage() {
   };
 
   return (
-    <section className="flex h-full flex-col" aria-label="Terjemah">
+    <section
+      className="mx-auto flex h-full max-w-xl flex-col gap-2.5 px-3 pt-2"
+      aria-label="Terjemah"
+    >
       <h1 className="sr-only">Terjemah</h1>
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-48 flex-1 overflow-hidden rounded-[28px]">
         <CameraView
           onFrame={sign.onFrame}
           onFace={sign.onFace}
@@ -107,23 +126,21 @@ export default function TranslatePage() {
         {sign.calibration === 'running' && (
           <p
             role="status"
-            className="absolute inset-x-6 top-1/3 rounded-xl bg-black/70 px-4 py-3 text-center text-xl font-semibold text-white"
+            className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/70 px-4 py-3 text-center text-xl font-semibold text-white"
           >
             {CALIBRATION_TEXT.running}
           </p>
         )}
       </div>
 
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex shrink-0 flex-col gap-2.5">
         <StageBar
           current={currentStage({ running, speaking, wordBuffer, glosses, translating })}
           renderDetail={stageDetail}
           inactive={faceEnabled ? [] : ['ekspresi']}
         />
         <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} />
-        {!sign.speechOk && (
-          <p className="text-sm text-amber-300">Suara tidak didukung browser ini.</p>
-        )}
+        {!sign.speechOk && <p className="text-sm text-warn">Suara tidak didukung browser ini.</p>}
 
         {/* One control row: fits 360 px with every target >= 48 px (DECISIONS #45). */}
         <div className="flex gap-2">
@@ -144,16 +161,17 @@ export default function TranslatePage() {
             onClick={() => sign.say(sentence, sentenceFace.emotion)}
             disabled={!sentence || !sign.speechOk}
             aria-label="Ucapkan ulang"
-            className="min-h-12 flex-1 rounded-xl bg-slate-700 text-sm font-semibold text-white active:bg-slate-600 disabled:opacity-50"
+            className="btn grid min-w-12 flex-[0.8] place-items-center px-0"
           >
-            Ulang
+            <Icon d="M11 5 6 9H2v6h4l5 4zM15.5 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13" />
           </button>
           <button
             type="button"
             onClick={sign.clearAll}
-            className="min-h-12 flex-1 rounded-xl bg-slate-700 text-sm font-semibold text-red-300 active:bg-slate-600"
+            aria-label="Hapus"
+            className="btn grid min-w-12 flex-[0.8] place-items-center px-0 text-danger"
           >
-            Hapus
+            <Icon d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6" />
           </button>
         </div>
       </div>

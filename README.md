@@ -12,7 +12,7 @@ balik suara → teks. Proyek mata kuliah **Mesin Penerjemah**.
 | 1. Tangan | Kamera → titik tangan → gloss, mis. `SAYA MAKAN SUDAH` | MediaPipe, TF.js |
 | 2. Ekspresi | Wajah → emosi atau kalimat tanya | MediaPipe blendshapes |
 | 3. Interpretasi | Gloss + emosi → "Saya sudah makan." | Mode A (aturan, offline) atau Mode B (LLM) |
-| 4. Suara | Kalimat → suara sesuai emosi | Suara lokal (Supertonic 3 di HP), cadangan suara HP |
+| 4. Suara | Kalimat → suara sesuai emosi | Supertonic 3 (laptop: di browser; HP: `api/speak.ts`), cadangan suara HP |
 
 Pengenalan isyarat dan wajah berjalan di browser. **Video kamera tidak pernah dikirim ke server.**
 

@@ -7,9 +7,9 @@ Isi kolom **Hasil** saat menguji, lalu salin angka ke tabel "Hasil metrik" di `d
 1. Buka **https://isyaratku-ecru.vercel.app** di HP (iPhone: Safari atau Chrome; Android: Chrome).
 2. Muat ulang **2 kali** agar service worker memakai versi terbaru.
 3. Pengaturan: nyalakan **Mode debug**. Catat model HP, versi OS, browser: ______________________
-4. Pakai **Wi-Fi**: suara lokal (202 MB) terunduh sendiri setelah kamera menyala.
+4. HP harus online: suara bawaan dibuat di server (tanpa unduhan model).
 
-Kalau waktu terbatas, kerjakan bagian **5** dan **2** dulu: suara lokal adalah suara bawaan dan belum pernah diuji di HP.
+Kalau waktu terbatas, kerjakan bagian **5** dan **2** dulu: suara bawaan lewat server belum pernah diuji di HP.
 
 Menguji perubahan yang belum di-deploy: pakai tunnel, lihat `README.md` bagian "Deploy dan uji di HP".
 
@@ -37,7 +37,7 @@ pelan: turunkan. Jika terlalu cepat atau lambat terkunci: ubah `holdMs` (350) di
 | FPS menit 5 | ≥ 15 | HUD, setelah 5 menit berisyarat | |
 | Baris kuning `hemat:` | tidak muncul | HUD | |
 | Isyarat → suara, suara HP | ≤ 2 dtk | ganti sumber suara di Pengaturan, 5 kalimat | |
-| Isyarat → suara, suara lokal | ≤ 2 dtk | setelah bagian 5 selesai, 5 kalimat | |
+| Isyarat → suara, suara IsyaratKu | ≤ 2 dtk | setelah bagian 5 selesai, 5 kalimat | |
 | Isyarat → suara, Mode A + suara HP | ≤ 2 dtk | pembanding tanpa internet, 5 kalimat | |
 
 Catatan: angka latensi dihitung dari chip terakhir sampai suara mulai, termasuk jeda akhir kalimat. Menekan
@@ -58,23 +58,23 @@ Catatan: angka latensi dihitung dari chip terakhir sampai suara mulai, termasuk 
 | --- | --- | --- |
 | Pengaturan › Mode B, 5 kalimat, ketuk tahap Interpretasi | Tertulis "Mode B", bukan "Mode A — Mode B gagal" | |
 | Kata yang ditambah penerjemah | Digaris bawah | |
-| Ucapkan kalimat sebelum suara lokal siap | Suara HP yang keluar, tetap bersuara | |
+| Ucapkan kalimat segera setelah aplikasi dibuka | Suara HP yang keluar, tetap bersuara | |
 | Mode pesawat setelah halaman termuat | Mode A + suara jalan | |
 
-## 5. Suara lokal (DECISIONS #58, #60)
+## 5. Suara IsyaratKu di HP (DECISIONS #62)
 
-Sudah terpilih dan terunduh sendiri; kemajuannya di Pengaturan › Suara. Uji di iPhone 13 **dan** satu HP Android.
+Suara dibuat di server, tanpa unduhan model. Uji di iPhone 13 **dan** satu HP Android.
 
-| Langkah | Lulus jika | iPhone 13 | Android |
+| Langkah | Harapan | iPhone | Android |
 | --- | --- | --- | --- |
-| Buka Pengaturan | Pilihan "Suara lokal" ada. Jika tidak ada, HP tidak mendukung WebGPU: catat, lalu lewati bagian ini | | |
-| Buka Terjemah, izinkan kamera, tunggu tanpa menekan apa pun | Pengaturan menampilkan "Siap", halaman tidak tertutup atau memuat ulang sendiri. Lama: ___ dtk | | |
-| Ucapkan 5 kalimat di Terjemah | Suara lokal yang keluar, bukan suara HP | | |
-| Tekan **Ucapkan ulang** 5 kali, hitung sampai suara terdengar | ≤ 2 dtk per kalimat | | |
-| Ucapkan `SAYA` `TULI` 5 kali, perempuan lalu laki-laki | Terdengar "Tuli", bukan "tulis": ___ / 5 dan ___ / 5 | | |
-| Berisyarat 5 menit dengan suara lokal | FPS tetap ≥ 15, tab tidak tertutup | | |
-| Pilih **Suara HP**, lalu kembali ke **Suara lokal** | Keduanya bersuara | | |
-| Mode pesawat, tutup lalu buka lagi aplikasi | Suara lokal tetap jalan | | |
+| Muat ulang aplikasi 2 kali, kamera menyala 2 menit | Halaman tidak memuat ulang sendiri | | |
+| Buka Pengaturan › Sumber suara | "Suara IsyaratKu" terpilih, tidak ada unduhan | | |
+| Tunggu ±10 detik, lalu ucapkan 5 kalimat di Terjemah | Suara IsyaratKu yang keluar, bukan suara HP | | |
+| Tekan tombol pengeras suara 5 kali, hitung sampai terdengar | ≤ 2 dtk per kalimat pendek | | |
+| Ganti ke **Laki-laki** | Suara M1 | | |
+| Berisyarat 5 menit | FPS tetap ≥ 15, tab tidak tertutup | | |
+| Mode pesawat, ucapkan satu kalimat | Suara HP yang keluar | | |
+| Dengarkan "Saya Tuli." | Terdengar "Tuli", bukan "tulis" | | |
 
 ## 6. Utang uji Fase 1–3 dan 5
 

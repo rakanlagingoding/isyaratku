@@ -12,7 +12,7 @@ export default function ChatHistory({ messages }: Props) {
 
   if (messages.length === 0) {
     return (
-      <div role="log" aria-live="polite" className="py-4 text-center text-base text-slate-400">
+      <div role="log" aria-live="polite" className="py-4 text-center text-base text-sub">
         Belum ada percakapan.
       </div>
     );
@@ -25,11 +25,15 @@ export default function ChatHistory({ messages }: Props) {
           <li
             key={m.id}
             ref={i === messages.length - 1 ? endRef : undefined}
-            className={`max-w-[85%] rounded-2xl px-4 py-2 ${
-              signer ? 'self-end bg-sky-600 text-white' : 'self-start bg-slate-700 text-white'
+            className={`appear max-w-[85%] rounded-[22px] px-4 py-2 ${
+              signer
+                ? 'origin-bottom-right self-end bg-tint text-white'
+                : 'origin-bottom-left self-start bg-fill'
             }`}
           >
-            <span className="block text-xs text-slate-200">{signer ? 'Isyarat' : 'Suara'}</span>
+            <span className={`block text-xs ${signer ? 'text-white' : 'text-sub'}`}>
+              {signer ? 'Isyarat' : 'Suara'}
+            </span>
             <span className="block text-2xl font-semibold">{m.text}</span>
           </li>
         );

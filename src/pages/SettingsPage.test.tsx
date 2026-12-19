@@ -46,15 +46,15 @@ describe('SettingsPage voice (F11, DECISIONS #60)', () => {
   it('offers the local voice first and the phone voice second, with no AI voice', () => {
     localVoiceStore.setState({ status: 'ready' });
     render(<SettingsPage />);
-    expect(screen.getByRole('radio', { name: /Suara lokal/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Suara IsyaratKu/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Suara HP/ })).not.toBeChecked();
     expect(screen.queryByText(/Suara AI/)).toBeNull();
   });
 
-  it('shows the phone voice as the one in use without WebGPU', () => {
+  it('says the sentence goes to our server on a device without the model', () => {
     localVoiceStore.setState({ status: 'unsupported' });
     render(<SettingsPage />);
-    expect(screen.queryByRole('radio', { name: /Suara lokal/ })).toBeNull();
-    expect(screen.getByRole('radio', { name: /Suara HP/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Suara IsyaratKu/ })).toBeChecked();
+    expect(screen.getByText(/dikirim ke server IsyaratKu/)).toBeInTheDocument();
   });
 });

@@ -57,9 +57,12 @@ export default function ConversationPage() {
   };
 
   return (
-    <section className="flex h-full flex-col" aria-label="Percakapan">
+    <section
+      className="mx-auto flex h-full max-w-xl flex-col gap-2.5 px-3 pt-2"
+      aria-label="Percakapan"
+    >
       <h1 className="sr-only">Percakapan</h1>
-      <div className="relative h-[38%] shrink-0">
+      <div className="relative h-[34%] shrink-0 overflow-hidden rounded-[28px]">
         <CameraView
           onFrame={sign.onFrame}
           onFace={sign.onFace}
@@ -75,14 +78,14 @@ export default function ConversationPage() {
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5">
         <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ChatHistory messages={messages} />
         </div>
-        <div aria-live="polite" className="min-h-10">
-          {listening && partial && <p className="text-3xl font-bold text-white">{partial}</p>}
-          {sttError && <p className="text-base text-amber-300">{STT_ERROR_TEXT[sttError]}</p>}
+        <div aria-live="polite">
+          {listening && partial && <p className="text-[1.75rem] leading-9 font-bold">{partial}</p>}
+          {sttError && <p className="text-base text-warn">{STT_ERROR_TEXT[sttError]}</p>}
         </div>
 
         <div className="flex gap-2">
@@ -110,7 +113,7 @@ export default function ConversationPage() {
             type="button"
             onClick={clearHistory}
             disabled={messages.length === 0}
-            className="min-h-12 rounded-xl bg-slate-700 px-3 text-sm font-semibold text-red-300 active:bg-slate-600 disabled:opacity-50"
+            className="btn text-danger"
           >
             Hapus riwayat
           </button>

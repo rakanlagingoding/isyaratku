@@ -40,36 +40,34 @@ export default function LearnPage() {
   const clip = data?.clips[selected.gloss];
 
   return (
-    <section className="mx-auto flex h-full max-w-md flex-col gap-3 p-3">
+    <section className="mx-auto flex h-full max-w-md flex-col gap-3 px-4 pt-2">
       <h1 className="sr-only">Belajar</h1>
-      <div className="flex flex-col gap-2">
-        <h2 className="text-center text-2xl font-bold text-white first-letter:uppercase">
-          {selected.word}
-        </h2>
+      <div className="flex shrink-0 flex-col gap-2">
+        <h2 className="large-title first-letter:uppercase">{selected.word}</h2>
         {data && clip && (
           <>
             <SignAvatar clip={clip} fps={data.fps} scale={data.scale} label={selected.word} />
-            <p className="text-sm text-slate-400">
+            <p className="text-xs text-sub">
               Dilihat dari depan: tangan kanan peraga ada di kiri layar. Sumber gerakan:{' '}
               {SOURCES[clip.source]}.
             </p>
           </>
         )}
         {!data && !failed && (
-          <p role="status" className="py-12 text-center text-base text-slate-300">
+          <p role="status" className="py-12 text-center text-base text-sub">
             Memuat peragaan…
           </p>
         )}
         {failed && (
           <div role="alert" className="flex flex-col items-center gap-3 py-8">
-            <p className="text-base text-amber-300">Peragaan gagal dimuat. Periksa internet.</p>
+            <p className="text-base text-warn">Peragaan gagal dimuat. Periksa internet.</p>
             <button
               type="button"
               onClick={() => {
                 setFailed(false);
                 setAttempt(attempt + 1);
               }}
-              className="min-h-12 rounded-xl bg-slate-700 px-4 font-semibold text-white active:bg-slate-600"
+              className="btn px-5"
             >
               Coba lagi
             </button>
@@ -78,7 +76,8 @@ export default function LearnPage() {
       </div>
       <ul
         aria-label="Daftar kata"
-        className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto"
+        // Runs on behind the glass tab bar, and ends above it.
+        className="-mb-(--tabbar) grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pb-(--tabbar)"
       >
         {WORDS.map((item) => (
           <li key={item.gloss}>
@@ -86,10 +85,8 @@ export default function LearnPage() {
               type="button"
               aria-pressed={item === selected}
               onClick={() => setSelected(item)}
-              className={`min-h-12 w-full rounded-xl px-1 text-base leading-tight font-semibold first-letter:uppercase ${
-                item === selected
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'bg-slate-800 text-white active:bg-slate-700'
+              className={`press min-h-12 w-full rounded-[14px] px-1 text-base leading-tight font-semibold first-letter:uppercase ${
+                item === selected ? 'bg-tint text-white' : 'bg-card'
               }`}
             >
               {item.word}

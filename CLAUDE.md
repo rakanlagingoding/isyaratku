@@ -7,7 +7,7 @@ Dibaca otomatis oleh Claude Code setiap sesi. Singkat dan wajib dipatuhi.
 IsyaratKu adalah PWA mobile-first yang menerjemahkan isyarat tangan BISINDO menjadi suara bahasa Indonesia secara realtime, plus arah balik suara → teks.
 Alurnya 4 tahap yang tampil di UI: **Tangan** (MediaPipe + TF.js → gloss) → **Ekspresi** (blendshapes wajah → emosi/kalimat tanya) → **Interpretasi** (gloss + emosi → kalimat) → **Suara** (TTS bernada emosi).
 Tahap gloss → kalimat adalah inti mata kuliah **Mesin Penerjemah**: ada Mode A (rule-based, offline) dan Mode B (LLM, online) yang dibandingkan dengan BLEU, chrF, dan rubrik 3 dimensi.
-Semua pengenalan isyarat dan wajah berjalan di browser; server hanya untuk Mode B (`api/translate.ts`), dengan fallback ke Mode A. Suara juga dibuat di HP (DECISIONS #60).
+Semua pengenalan isyarat dan wajah berjalan di browser; server hanya untuk Mode B (`api/translate.ts`, fallback ke Mode A) dan suara di HP (`api/speak.ts`, fallback suara HP; DECISIONS #62). Di laptop suara dibuat di browser.
 
 ## Dokumen yang harus dibaca
 
@@ -63,9 +63,9 @@ Setelah mengubah kode, jalankan `npm test` dan `npm run build`. Jangan menyataka
 
 ## Larangan
 
-- **Jangan** mengirim atau menyimpan video/gambar kamera ke server mana pun. Yang boleh dikirim ke server hanya array gloss + label emosi (`/api/translate`).
+- **Jangan** mengirim atau menyimpan video/gambar kamera ke server mana pun. Yang boleh dikirim ke server hanya array gloss + label emosi (`/api/translate`) dan teks kalimat yang akan diucapkan (`/api/speak`, tidak dicatat atau disimpan; DECISIONS #62).
 - **Jangan** menaruh API key (LLM) di kode frontend atau meng-commit `.env`.
-- **Jangan** memakai layanan suara berbayar (mis. ElevenLabs). Suara: suara lokal Supertonic 3 (bawaan) + fallback Web Speech.
+- **Jangan** memakai layanan suara berbayar (mis. ElevenLabs). Suara: Supertonic 3 (bawaan; di laptop lokal, di HP lewat server kita) + fallback Web Speech.
 - **Jangan** menambah dependency baru tanpa menyebut alasannya dan meminta persetujuan.
 - **Jangan** mengerjakan fitur atau fase di luar yang diminta. Satu fase per permintaan.
 - **Jangan** mengubah `PRD.md` tanpa diminta; usulkan perubahan di chat.

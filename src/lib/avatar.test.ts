@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clipView, fingerOrder, poseAt, type LearnData, type SignClip } from './avatar';
+import { blendPose, clipView, fingerOrder, poseAt, type LearnData, type SignClip } from './avatar';
 import vocab from '../data/vocab.json';
 
 const hand = (value: number) => Array.from({ length: 63 }, () => value);
@@ -23,6 +23,16 @@ describe('poseAt', () => {
   });
 });
 
+describe('blendPose', () => {
+  it('moves from one pose to the next and swaps a hand only one of them uses', () => {
+    const a = poseAt(clip, 0, 200);
+    const b = { ...poseAt(clip, 1, 200), hands: [a.hands[1], null] as typeof a.hands };
+    expect(blendPose(a, b, 0.5).body[0]).toEqual({ x: 0.25, y: 0.25 });
+    expect(blendPose(a, b, 0.2).hands).toEqual(a.hands);
+    expect(blendPose(a, b, 1).hands).toEqual(b.hands);
+  });
+});
+
 describe('fingerOrder', () => {
   it('puts the finger nearest to the camera (smallest z) last', () => {
     const points = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 }));
@@ -40,8 +50,10 @@ describe('clipView', () => {
       ...clip,
       hands: [null, [Array.from({ length: 63 }, (_, i) => [x, y, 0][i % 3]!)]],
     });
-    expect(clipView(at(400, 0), 200).width).toBeGreaterThan(4);
-    expect(clipView(at(400, 600), 200).width).toBeLessThan(3);
+    const far = clipView(at(400, 0), 200);
+    expect(far.x).toBeLessThanOrEqual(-0.85); // the body stays in the picture too
+    expect(far.x + far.width).toBeGreaterThan(2);
+    expect(clipView(at(400, 600), 200).x + 2.65).toBeLessThan(2);
   });
 });
 

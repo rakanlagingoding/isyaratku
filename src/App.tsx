@@ -7,8 +7,8 @@ import SettingsPage from './pages/SettingsPage';
 
 export default function App() {
   return (
-    <div className="flex h-dvh flex-col bg-slate-900 pt-[env(safe-area-inset-top)] text-slate-100">
-      <main className="min-h-0 flex-1 overflow-y-auto">
+    <div className="relative h-dvh bg-bg pt-[env(safe-area-inset-top)] text-ink">
+      <main className="h-full overflow-y-auto pb-(--tabbar)">
         <Routes>
           <Route path="/" element={<TranslatePage />} />
           <Route path="/percakapan" element={<ConversationPage />} />

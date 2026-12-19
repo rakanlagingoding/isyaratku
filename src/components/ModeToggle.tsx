@@ -11,7 +11,7 @@ type Props = {
 export default function ModeToggle({ mode, signsReady, onChange, className = '' }: Props) {
   return (
     <div
-      className={`grid grid-cols-2 gap-1 ${className}`}
+      className={`segmented grid-cols-2 ${className}`}
       role="radiogroup"
       aria-label="Jenis isyarat"
     >
@@ -20,7 +20,7 @@ export default function ModeToggle({ mode, signsReady, onChange, className = '' 
         role="radio"
         aria-checked={mode === 'letters'}
         onClick={() => onChange('letters')}
-        className={radioClass(mode === 'letters')}
+        className="segment"
       >
         Abjad
       </button>
@@ -33,7 +33,7 @@ export default function ModeToggle({ mode, signsReady, onChange, className = '' 
         // The visible hint is shortened for 360 px; the full reason stays in the name.
         aria-label={signsReady ? undefined : 'Kata: Model kata belum ada'}
         onClick={() => signsReady && onChange('signs')}
-        className={signsReady ? radioClass(mode === 'signs') : radioClass(false, true)}
+        className={`segment ${signsReady ? '' : 'text-sub'}`}
       >
         Kata
         {!signsReady && (
@@ -42,11 +42,4 @@ export default function ModeToggle({ mode, signsReady, onChange, className = '' 
       </button>
     </div>
   );
-}
-
-function radioClass(checked: boolean, unavailable = false): string {
-  if (unavailable) return 'min-h-12 rounded-xl bg-slate-800 font-semibold text-slate-400';
-  return `min-h-12 rounded-xl font-semibold ${
-    checked ? 'bg-sky-500 text-slate-950' : 'bg-slate-700 text-white active:bg-slate-600'
-  }`;
 }

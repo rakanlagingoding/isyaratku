@@ -1,12 +1,13 @@
 // Text-to-speech (PRD F6). Pure TypeScript, no React.
 // Two sources, chosen in Settings (DECISIONS #58, #60):
-// - 'lokal' (default): Supertonic 3 on the phone (src/lib/localVoice.ts), offline once downloaded.
-//   Falls back to Web Speech while the model loads, on failure, or after LOCAL_VOICE_TIMEOUT_MS.
+// - 'lokal' (default): Supertonic 3, on a laptop made in the browser (src/lib/localVoice.ts, offline once
+//   downloaded), on a phone made by our server (src/lib/serverVoice.ts, DECISIONS #62). Falls back to Web Speech while the model loads, on failure, or after LOCAL_VOICE_TIMEOUT_MS.
 // - 'webspeech': the phone's own voices, instant and offline; the best Indonesian voice is picked by
 //   name (e.g. Edge's free "Microsoft Gadis Online (Natural)").
 
 import prosody from '../data/prosody.json';
-import { isLocalVoiceReady, prepareLocalVoice, synthLocal } from './localVoice';
+import { isLocalVoiceReady, prepareLocalVoice, synthLocal, usesServerVoice } from './localVoice';
+import { isServerVoiceReady, synthServer } from './serverVoice';
 import type { Emotion, VoiceGender } from '../types';
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'> & { localService?: boolean };
@@ -21,7 +22,7 @@ export type SpeechEnv = {
   audio?: AudioLike;
   objectUrl?: { create: (blob: Blob) => string; revoke: (url: string) => void };
   state?: { pending?: AbortController; url?: string };
-  /** On-device voice; needs audio, objectUrl and state too. */
+  /** Supertonic voice, on-device or from our server; needs audio, objectUrl and state too. */
   local?: {
     ready: () => boolean;
     /** Starts loading the downloaded model; does nothing if it is absent or already loading. */
@@ -61,7 +62,11 @@ function browserEnv(): SpeechEnv {
     audio: typeof Audio === 'undefined' ? undefined : new Audio(),
     objectUrl: { create: (b) => URL.createObjectURL(b), revoke: (u) => URL.revokeObjectURL(u) },
     state: {},
-    local: { ready: isLocalVoiceReady, prepare: prepareLocalVoice, synth: synthLocal },
+    local: {
+      ready: () => (usesServerVoice() ? isServerVoiceReady() : isLocalVoiceReady()),
+      prepare: prepareLocalVoice,
+      synth: (...args) => (usesServerVoice() ? synthServer(...args) : synthLocal(...args)),
+    },
   });
 }
 

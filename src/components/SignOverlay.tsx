@@ -59,7 +59,7 @@ export default function SignOverlay({ threshold, classifyMs, mock, latency, spee
           </p>
         )}
         {mock && (
-          <span className="rounded-full bg-amber-500/90 px-3 py-1 text-sm font-semibold text-slate-950">
+          <span className="rounded-full bg-[#ffd60a] px-3 py-1 text-sm font-semibold text-black">
             Model belum dimuat
           </span>
         )}

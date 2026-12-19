@@ -6,6 +6,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { modelRuntimeCaching } from './src/lib/pwaCache';
+import { createSpeakHandler, loadModel } from './api/speak';
 import { createTranslateHandler } from './api/translate';
 
 // HTTPS in dev is needed so a phone on the same network can open the camera.
@@ -30,8 +31,8 @@ const pwa = VitePWA({
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
-    theme_color: '#0f172a',
-    background_color: '#0f172a',
+    theme_color: '#f2f2f7',
+    background_color: '#f2f2f7',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -54,7 +55,7 @@ const pwa = VitePWA({
 });
 
 /**
- * Serve api/translate.ts inside `vite dev` and `vite preview` (Vite does not run the
+ * Serve api/translate.ts and api/speak.ts inside `vite dev` and `vite preview` (Vite does not run the
  * api/ folder; DECISIONS #18, #40). Reads only LLM_* and GROQ_* variables from .env; they never
  * reach the client bundle, which only sees VITE_* variables.
  */
@@ -62,6 +63,7 @@ function apiPlugin(mode: string): Plugin {
   const env = loadEnv(mode, process.cwd(), ['LLM_', 'GROQ_']);
   const routes: Record<string, (request: Request) => Promise<Response>> = {
     '/api/translate': createTranslateHandler({ env }),
+    '/api/speak': createSpeakHandler(loadModel),
   };
   const mount = (middlewares: Connect.Server) => {
     for (const [path, handle] of Object.entries(routes)) {
@@ -81,7 +83,7 @@ function apiPlugin(mode: string): Plugin {
           void handle(request).then(async (response) => {
             res.statusCode = response.status;
             response.headers.forEach((value, key) => res.setHeader(key, value));
-            res.end(await response.text());
+            res.end(Buffer.from(await response.arrayBuffer()));
           });
         });
       });

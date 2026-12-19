@@ -605,3 +605,27 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
   munculnya masalah; memori di iPhone sendiri tidak diukur.
 - **Pengaman #60 tidak cukup:** hitungannya dihapus saat model "Siap", jadi crash sesudah itu tidak pernah terhitung.
 - **Perbaikan:** di HP dan tablet suara lokal tidak dimuat; sisa unduhan 202 MB dihapus; suara HP dipakai. Laptop tidak berubah.
+
+### #62 — 2026-12-19 — Di HP, suara Supertonic dibuat di server kita (tanpa unduhan)
+**Disetujui pemilik**, termasuk dependency baru dan pengiriman teks kalimat. Melengkapi #61: HP tidak kuat memuat model.
+- **`api/speak.ts`** (fungsi Vercel): `POST {text, voice, speed}` → WAV, `GET` = memanaskan model. Model dan suara sama dengan
+  laptop (F1/M1, 8 langkah), diunduh server dari Hugging Face saat start dingin, ukuran tiap berkas dicek.
+- **Dependency baru `onnxruntime-node` 1.31.1** (MIT): menjalankan model di CPU server. Hanya biner linux/x64 yang ikut ke fungsi
+  (`vercel.json`); `ONNXRUNTIME_NODE_INSTALL=skip` mencegah unduhan CUDA.
+- **Region pindah ke Singapura (`sin1`)**, berlaku juga untuk Mode B. Terukur dari laptop pemilik, termasuk jaringan:
+  Amerika 2,3 dtk, Singapura **1,4–1,6 dtk** per kalimat pendek; 2,5 dtk untuk 8 kata; start dingin 5,5 dtk.
+- **Start dingin disembunyikan:** server dipanaskan saat kamera siap dan saat "Mulai"; sampai siap, suara HP yang bicara. Setelah
+  4 menit tanpa kalimat server dianggap dingin lagi. Offline, gagal, atau lebih dari 6 dtk: suara HP.
+- **Privasi:** teks kalimat kini dikirim ke server kita. Tidak dicatat, tidak disimpan, tidak diteruskan ke layanan lain; tertulis di
+  Pengaturan. Video, gambar, dan landmark tetap tidak pernah dikirim. Pilihan "Suara HP" mematikannya.
+- **Batasan:** 30 kalimat/menit per IP; kuota gratis Vercel belum diukur untuk pemakaian panjang. **Belum diuji di iPhone.**
+
+### #63 — 2026-12-19 — Tampilan gaya iOS dan sosok "Boneka lembut"
+**Diminta pemilik**, yang memilih mockup 1 dari 3.
+- **Tema terang iOS:** token warna di `src/index.css` (`@theme`), kartu putih, satu warna biru, tab bar kaca melayang, daftar
+  berkelompok di Pengaturan. Tidak ada mode gelap. Tanpa dependency baru.
+- **Kaca buram tidak dipakai di atas kamera:** memburamkan video setiap frame berat untuk HP.
+- **Gerak seperlunya:** tombol mengecil saat ditekan, konten baru (chip, gelembung, kalimat, detail tahap) masuk 240 ms. Pindah tab
+  tidak dianimasikan karena sering dilakukan. "Kurangi gerakan" di HP dihormati.
+- **Avatar:** gerakan tetap dari rekaman dataset, dihaluskan dengan Catmull-Rom (15 → 60 fps), dan menyambung saat mengulang atau
+  ganti kata. Ekspresi Netral/Senang/Bertanya dipilih pengguna, **bukan** bagian dari rekaman.

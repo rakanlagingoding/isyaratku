@@ -405,7 +405,7 @@ export default function CameraView({ onFrame, onFace, face = false, faceLabel = 
       />
 
       {status === 'running' && (
-        <div className="absolute top-3 left-3 rounded-full bg-black/60 px-3 py-1 text-sm text-white">
+        <div className="absolute top-3 left-3 rounded-full bg-black/60 px-3 py-1 text-sm font-medium text-white">
           {hands === 0 ? 'Tangan tidak terlihat' : `${hands} tangan terdeteksi`}
         </div>
       )}
@@ -438,7 +438,7 @@ export default function CameraView({ onFrame, onFace, face = false, faceLabel = 
         >
           {status === 'starting' ? 'Membuka kamera…' : STAGE_TEXT[stage]}
           {status === 'starting' && (
-            <span className="text-base text-slate-300">
+            <span className="text-base text-white/85">
               Video hanya diproses di HP ini dan tidak dikirim ke mana pun.
             </span>
           )}
@@ -448,12 +448,12 @@ export default function CameraView({ onFrame, onFace, face = false, faceLabel = 
       {status === 'error' && (
         <div
           role="alert"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-900 p-6 text-center"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-card p-6 text-center"
         >
-          <p className="text-lg text-white">{errorText}</p>
+          <p className="text-lg">{errorText}</p>
           {/* Technical cause, so a phone user can report it (no console on iOS without a Mac). */}
           {errorDetail && (
-            <p className="max-w-full font-mono text-sm break-words text-slate-400">{errorDetail}</p>
+            <p className="max-w-full font-mono text-sm break-words text-sub">{errorDetail}</p>
           )}
           <button
             type="button"
@@ -461,7 +461,7 @@ export default function CameraView({ onFrame, onFace, face = false, faceLabel = 
               setStatus('starting');
               setAttempt((n) => n + 1);
             }}
-            className="min-h-12 rounded-xl bg-sky-500 px-6 text-lg font-semibold text-slate-950 active:bg-sky-400"
+            className="btn btn-tint px-6"
           >
             Coba lagi
           </button>
