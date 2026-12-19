@@ -15,3 +15,8 @@ public/mediapipe/
 datasets/
 # downloaded/extracted archives (kit, Colab exports)
 *.zip
+
+# local editor and AI tool files
+.vscode/
+graphify-out/
+skills-lock.json

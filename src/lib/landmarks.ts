@@ -114,3 +114,63 @@ export function drawHands(
     ctx.fill();
   }
 }
+
+/** Face bounding box in normalized frame coordinates (0..1). */
+export type FaceBox = { x: number; y: number; w: number; h: number };
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Bounding box of the face landmarks (F7 "kotak wajah"); only numbers leave the worker. */
+export function faceBoxOf(points: ReadonlyArray<{ x: number; y: number }>): FaceBox | null {
+  if (points.length === 0) return null;
+  let minX = 1;
+  let minY = 1;
+  let maxX = 0;
+  let maxY = 0;
+  for (const { x, y } of points) {
+    minX = Math.min(minX, clamp01(x));
+    minY = Math.min(minY, clamp01(y));
+    maxX = Math.max(maxX, clamp01(x));
+    maxY = Math.max(maxY, clamp01(y));
+  }
+  return { x: minX, y: minY, w: Math.max(0, maxX - minX), h: Math.max(0, maxY - minY) };
+}
+
+const FACE_COLOR = '#38bdf8'; // sky-400, same accent as the UI
+
+/**
+ * Face box + emotion label (PRD F7 `EmotionBadge`, the video's "box on the face with a label").
+ * Draw after `drawHands` (which clears). The canvas is mirrored by CSS, so the label is drawn
+ * flipped back to stay readable.
+ */
+export function drawFaceBox(
+  ctx: CanvasRenderingContext2D,
+  box: FaceBox,
+  label: string,
+  width: number,
+  height: number,
+): void {
+  const x = box.x * width;
+  const y = box.y * height;
+  const w = box.w * width;
+  const h = box.h * height;
+  const font = Math.max(14, width / 28);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = FACE_COLOR;
+  ctx.lineWidth = Math.max(2, width / 200);
+  ctx.strokeRect(x, y, w, h);
+  if (label) {
+    ctx.font = `600 ${font}px system-ui, sans-serif`;
+    const textW = ctx.measureText(label).width;
+    const pad = font * 0.3;
+    const top = Math.max(0, y - font - pad * 2);
+    // Mirror horizontally around the box's right edge: in the selfie view that edge shows on the left.
+    ctx.scale(-1, 1);
+    ctx.fillStyle = FACE_COLOR;
+    ctx.fillRect(-(x + w), top, textW + pad * 2, font + pad * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(label, -(x + w) + pad, top + font + pad * 0.6);
+  }
+  ctx.restore();
+}

@@ -19,30 +19,34 @@ describe('buildNativeModel', () => {
   it.each([
     ['signs', [1, 30, 126]],
     ['letters', [1, 126]],
-  ] as const)('%s model matches TF.js outputs', async (kind, shape) => {
-    const { json, weights } = readModel(kind);
-    const native = buildNativeModel(json, weights);
-    const reference = await tf.loadLayersModel(
-      tf.io.fromMemory({
-        modelTopology: json.modelTopology,
-        weightSpecs: json.weightsManifest[0]?.weights,
-        weightData: weights,
-      }),
-    );
-    const size = shape.reduce<number>((a, b) => a * b, 1);
-    for (let k = 0; k < 3; k++) {
-      const x = Float32Array.from({ length: size }, (_, i) => Math.sin(i * 0.37 + k) * 0.8);
-      const want = tf.tidy(() =>
-        Array.from((reference.predict(tf.tensor(x, [...shape])) as tf.Tensor).dataSync()),
+  ] as const)(
+    '%s model matches TF.js outputs',
+    async (kind, shape) => {
+      const { json, weights } = readModel(kind);
+      const native = buildNativeModel(json, weights);
+      const reference = await tf.loadLayersModel(
+        tf.io.fromMemory({
+          modelTopology: json.modelTopology,
+          weightSpecs: json.weightsManifest[0]?.weights,
+          weightData: weights,
+        }),
       );
-      const got = Array.from(native.run(x, [...shape]));
-      expect(got).toHaveLength(want.length);
-      want.forEach((v, i) => expect(got[i]).toBeCloseTo(v, 4));
-    }
-    expect(native.outputSize).toBe(json.weightsManifest[0]?.weights.at(-1)?.shape[0]);
-    reference.dispose();
-    // TF.js reference needs ~0.6 s per GRU prediction; the default 5 s is too tight in a parallel run.
-  }, 30_000);
+      const size = shape.reduce<number>((a, b) => a * b, 1);
+      for (let k = 0; k < 3; k++) {
+        const x = Float32Array.from({ length: size }, (_, i) => Math.sin(i * 0.37 + k) * 0.8);
+        const want = tf.tidy(() =>
+          Array.from((reference.predict(tf.tensor(x, [...shape])) as tf.Tensor).dataSync()),
+        );
+        const got = Array.from(native.run(x, [...shape]));
+        expect(got).toHaveLength(want.length);
+        want.forEach((v, i) => expect(got[i]).toBeCloseTo(v, 4));
+      }
+      expect(native.outputSize).toBe(json.weightsManifest[0]?.weights.at(-1)?.shape[0]);
+      reference.dispose();
+      // TF.js reference needs ~0.6 s per GRU prediction; the default 5 s is too tight in a parallel run.
+    },
+    30_000,
+  );
 
   it('rejects layers it cannot run, so the caller falls back to TF.js', () => {
     const { json, weights } = readModel('letters');

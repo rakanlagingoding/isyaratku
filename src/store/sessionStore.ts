@@ -20,6 +20,8 @@ type SessionState = {
   active: ActiveLetter | null;
   /** Last finished sentence (caption + "Ucapkan ulang"). */
   sentence: string;
+  /** Glosses `sentence` was made from, to underline the words a translator added (F7). */
+  sentenceGlosses: string[];
   /** Text-to-speech is playing. */
   speaking: boolean;
   /** Live face emotion (F13); null = no face seen. */
@@ -47,7 +49,12 @@ type SessionState = {
   takeSentence: (face?: SentenceFace) => string;
   /** Mode B: take the chips for an async translation; signs made meanwhile start the next sentence. */
   beginTranslation: () => string[];
-  endTranslation: (text: string, face: SentenceFace, fallback: boolean) => void;
+  endTranslation: (
+    text: string,
+    face: SentenceFace,
+    fallback: boolean,
+    glosses?: readonly string[],
+  ) => void;
   clear: () => void;
 };
 
@@ -60,6 +67,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   wordBuffer: '',
   active: null,
   sentence: '',
+  sentenceGlosses: [],
   speaking: false,
   emotion: null,
   sentenceFace: NEUTRAL_FACE,
@@ -77,10 +85,11 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   finishSentence: (sentence) => set({ sentence, glosses: [], wordBuffer: '' }),
   takeSentence: (face = NEUTRAL_FACE) => {
     // Mode A (F5) with R9: raised brows -> question; Mode B comes with api/translate.
-    const text = translateRuleBased(get().glosses, { isQuestion: face.isQuestion });
+    const glosses = get().glosses;
+    const text = translateRuleBased(glosses, { isQuestion: face.isQuestion });
     if (text) {
       get().finishSentence(text);
-      set({ sentenceFace: face, sentenceFallback: false });
+      set({ sentenceFace: face, sentenceFallback: false, sentenceGlosses: glosses });
     }
     return text;
   },
@@ -89,8 +98,14 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     set({ glosses: [], wordBuffer: '', translating: glosses.length > 0 });
     return glosses;
   },
-  endTranslation: (text, face, fallback) =>
-    set({ sentence: text, sentenceFace: face, sentenceFallback: fallback, translating: false }),
+  endTranslation: (text, face, fallback, glosses = []) =>
+    set({
+      sentence: text,
+      sentenceGlosses: [...glosses],
+      sentenceFace: face,
+      sentenceFallback: fallback,
+      translating: false,
+    }),
   clear: () =>
     set({
       running: false,
@@ -98,6 +113,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
       wordBuffer: '',
       active: null,
       sentence: '',
+      sentenceGlosses: [],
       speaking: false,
       emotion: null,
       sentenceFace: NEUTRAL_FACE,

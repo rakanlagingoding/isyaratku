@@ -133,6 +133,21 @@ describe('sessionStore', () => {
     });
   });
 
+  it('keeps the glosses of the last sentence for the added-word underline (F7)', () => {
+    store().addGloss('SAYA');
+    store().addGloss('MAKAN');
+    store().takeSentence();
+    expect(store().sentenceGlosses).toEqual(['SAYA', 'MAKAN']);
+    const glosses = store().beginTranslation();
+    store().endTranslation('Saya makan.', { emotion: 'netral', isQuestion: false }, false, [
+      'KAMU',
+      ...glosses,
+    ]);
+    expect(store().sentenceGlosses).toEqual(['KAMU']);
+    store().clear();
+    expect(store().sentenceGlosses).toEqual([]);
+  });
+
   it('clear() also stops the speaking flag', () => {
     store().setSpeaking(true);
     store().clear();

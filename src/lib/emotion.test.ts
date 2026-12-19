@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FaceTracker, toEmotion, type FaceSignal } from './emotion';
+import {
+  FaceTracker,
+  MIN_CALIBRATION_SAMPLES,
+  calibrateFace,
+  toEmotion,
+  type FaceSignal,
+} from './emotion';
 
 const face = (b: Record<string, number>) => toEmotion(b);
 
@@ -76,5 +82,45 @@ describe('FaceTracker (sentence summary)', () => {
     const t = feed(tr, times(happy, 10));
     tr.reset();
     expect(tr.summary(t)).toEqual({ emotion: 'netral', isQuestion: false });
+  });
+});
+
+describe('face calibration (PRD F13: 2 s neutral face as baseline)', () => {
+  const samples = (b: Record<string, number>, n = MIN_CALIBRATION_SAMPLES) =>
+    Array.from({ length: n }, () => b);
+
+  it('averages the blendshapes the rules use, ignoring the others', () => {
+    const baseline = calibrateFace([
+      ...samples({ mouthSmileLeft: 0.3, mouthSmileRight: 0.5, eyeBlinkLeft: 0.9 }, 3),
+      ...samples({ mouthSmileLeft: 0.5, mouthSmileRight: 0.3 }, 2),
+    ]);
+    expect(baseline?.mouthSmileLeft).toBeCloseTo(0.38);
+    expect(baseline?.mouthSmileRight).toBeCloseTo(0.42);
+    expect(baseline).not.toHaveProperty('eyeBlinkLeft');
+  });
+
+  it('needs enough face frames', () => {
+    expect(calibrateFace(samples({ browInnerUp: 0.2 }, MIN_CALIBRATION_SAMPLES - 1))).toBeNull();
+  });
+
+  it('a resting smile is neutral after calibration, a real smile is still happy', () => {
+    const resting = { mouthSmileLeft: 0.55, mouthSmileRight: 0.55 };
+    expect(toEmotion(resting).emotion).toBe('senang'); // without calibration: always "happy"
+    const baseline = calibrateFace(samples(resting));
+    expect(toEmotion(resting, baseline).emotion).toBe('netral');
+    expect(toEmotion({ mouthSmileLeft: 0.9, mouthSmileRight: 0.9 }, baseline).emotion).toBe(
+      'senang',
+    );
+  });
+
+  it('normalizes browInnerUp too, so isQuestion follows the calibrated face', () => {
+    const baseline = calibrateFace(samples({ browInnerUp: 0.5 }));
+    expect(toEmotion({ browInnerUp: 0.5 }, baseline).browInnerUp).toBe(0);
+    expect(toEmotion({ browInnerUp: 1 }, baseline).browInnerUp).toBe(1);
+  });
+
+  it('without a baseline the result is unchanged', () => {
+    const b = { browDownLeft: 0.6, browDownRight: 0.6, browInnerUp: 0.3 };
+    expect(toEmotion(b, null)).toEqual(toEmotion(b));
   });
 });

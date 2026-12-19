@@ -4,6 +4,7 @@
 
 import type { FeatureVector, Prediction } from '../types';
 import { hasHand } from './features';
+import { STILL_SPEED } from './motion';
 import vocab from '../data/vocab.json';
 
 export type LetterPredictor = (f: FeatureVector) => Prediction;
@@ -166,7 +167,8 @@ export class Segmenter extends Emitter<SegmenterEvents> implements GlossSegmente
 export interface GlossSegmenter {
   on(event: 'gloss', cb: (gloss: string) => void): () => void;
   on(event: 'sentenceEnd', cb: (glosses: string[]) => void): () => void;
-  push(f: FeatureVector, t: number): void;
+  /** `speed`: hand speed from `HandMotion` (only the word segmenter's pause mode uses it). */
+  push(f: FeatureVector, t: number, speed?: number): void;
   reset(): void;
   resume(pendingGlosses: ReadonlyArray<string>, t: number): void;
 }
@@ -191,6 +193,25 @@ export type WordSegmenterOptions = {
   fps?: number;
   /** A new gloss needs this long since the previous one: drops guesses made mid-transition. */
   minGlossGapMs?: number;
+  /**
+   * When a sign becomes a gloss (DECISIONS #51). 'stable': after `stableCount` confident predictions
+   * in a row, mid-movement. 'pause': confident predictions are votes; the sign is decided once the
+   * hands rest (still for `holdMs`, gone, or `_IDLE`), so signers pause briefly between words.
+   */
+  commitOn?: 'stable' | 'pause';
+  /** Pause mode: hand speed below this counts as still (see `STILL_SPEED`). */
+  stillSpeed?: number;
+  /** Pause mode: how long the hands stay still to end a sign. */
+  holdMs?: number;
+  /** Pause mode: confident votes the winner needs. */
+  minVotes?: number;
+  /** Pause mode: share of all votes the winner needs; a split vote gives no gloss. */
+  minShare?: number;
+  /**
+   * Pause mode: window frames of movement since the last sign before votes count, so the window is
+   * mostly the new sign and not the end of the previous one.
+   */
+  minMoveFrames?: number;
 };
 
 export type WordSegmenterEvents = {
@@ -210,6 +231,12 @@ const WORD_DEFAULTS: Required<WordSegmenterOptions> = {
   sentenceGapMs: 1000,
   fps: 15,
   minGlossGapMs: 600,
+  commitOn: 'stable',
+  stillSpeed: STILL_SPEED,
+  holdMs: 350,
+  minVotes: 3,
+  minShare: 0.6,
+  minMoveFrames: 12,
 };
 
 // vocab.json: `_IDLE` is the last sign class (see `_signsSource`).
@@ -230,6 +257,13 @@ export class WordSegmenter extends Emitter<WordSegmenterEvents> implements Gloss
   private lastActiveT = -Infinity; // last frame with a hand that is not `_IDLE`
   private nextFrameDue = -Infinity; // time the next window frame is due (fps sampling)
   private sentence: string[] = [];
+  // Pause mode.
+  private votes = new Map<string, number>();
+  private voteTotal = 0;
+  private stillSince: number | null = null;
+  private moveFrames = 0;
+  private idleStreak = 0;
+  private wasAway = false;
 
   constructor(predict: SignPredictor, opts: WordSegmenterOptions = {}) {
     super();
@@ -248,6 +282,10 @@ export class WordSegmenter extends Emitter<WordSegmenterEvents> implements Gloss
     this.lastActiveT = -Infinity;
     this.nextFrameDue = -Infinity;
     this.sentence = [];
+    this.clearVotes();
+    this.stillSince = null;
+    this.idleStreak = 0;
+    this.wasAway = false;
   }
 
   /** Same contract as `Segmenter.resume`. */
@@ -257,19 +295,22 @@ export class WordSegmenter extends Emitter<WordSegmenterEvents> implements Gloss
     this.lastActiveT = t;
   }
 
-  push(f: FeatureVector, t: number): void {
+  push(f: FeatureVector, t: number, speed = Infinity): void {
     const { window, stride } = this.opts;
     const hand = hasHand(f);
+    const still = !hand || speed < this.opts.stillSpeed;
     if (this.takeWindowFrame(t)) {
       this.frames.push(f);
       if (this.frames.length > window) this.frames.shift();
       this.framesSeen++;
+      if (!still) this.moveFrames++;
       // Only frames with a hand are classified; a hand-less frame is a pause, handled by time.
       if (hand && this.frames.length === window && (this.framesSeen - window) % stride === 0) {
         this.onPrediction(this.predict(this.frames), t);
       }
     }
     if (hand && this.lastLabel !== IDLE) this.lastActiveT = t;
+    if (this.opts.commitOn === 'pause') this.checkPause(hand, still, t);
 
     if (this.sentence.length > 0 && t - this.lastActiveT >= this.opts.sentenceGapMs) {
       const glosses = this.sentence;
@@ -292,10 +333,61 @@ export class WordSegmenter extends Emitter<WordSegmenterEvents> implements Gloss
     return true;
   }
 
+  /**
+   * Pause mode: decide the sign once the hands rest. Hands gone for `holdMs` or `_IDLE` twice in a
+   * row decide at once; hands held still decide when `minVotes` votes are in. A fresh sign then needs
+   * new movement. One lost-tracking frame or one `_IDLE` guess mid-movement is not a rest.
+   */
+  private checkPause(hand: boolean, still: boolean, t: number): void {
+    this.stillSince = still ? (this.stillSince ?? t) : null;
+    const held = this.stillSince !== null && t - this.stillSince >= this.opts.holdMs;
+    const away = this.idleStreak >= 2 || (held && !hand);
+    const arrived = away && !this.wasAway;
+    this.wasAway = away;
+    if (this.voteTotal > 0 && (away || (held && this.voteTotal >= this.opts.minVotes))) {
+      this.commitVotes(t);
+    } else if (arrived) {
+      this.moveFrames = 0; // once: movement after this belongs to the next sign
+    }
+  }
+
+  private commitVotes(t: number): void {
+    let best = '';
+    let n = 0;
+    for (const [label, count] of this.votes) if (count > n) [best, n] = [label, count];
+    const ok = n >= this.opts.minVotes && n / this.voteTotal >= this.opts.minShare;
+    this.clearVotes();
+    if (!ok) return;
+    this.lastGloss = best;
+    this.lastGlossT = t;
+    this.sentence.push(best);
+    this.emit('gloss', best);
+  }
+
+  private clearVotes(): void {
+    this.votes.clear();
+    this.voteTotal = 0;
+    this.moveFrames = 0;
+  }
+
   private onPrediction(p: Prediction, t: number): void {
     const { threshold, stableCount, minGlossGapMs } = this.opts;
     this.lastLabel = p.label;
     this.emit('sign', p);
+    const sureIdle = p.label === IDLE && p.confidence >= threshold;
+    this.idleStreak = sureIdle ? this.idleStreak + 1 : 0;
+    if (this.opts.commitOn === 'pause') {
+      // Votes only once the window holds enough new movement; the pause decides (checkPause).
+      if (
+        p.label !== IDLE &&
+        p.confidence >= threshold &&
+        this.moveFrames >= this.opts.minMoveFrames
+      ) {
+        this.votes.set(p.label, (this.votes.get(p.label) ?? 0) + 1);
+        this.voteTotal++;
+      }
+      return;
+    }
     if (p.label === IDLE) {
       this.lastGloss = null; // the pause that allows repeating a sign
       this.streak = 0;

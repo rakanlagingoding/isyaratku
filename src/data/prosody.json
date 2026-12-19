@@ -1,8 +1,25 @@
 {
-  "_note": "Emosi -> nada suara. Azure: nilai persen ke SSML <prosody pitch rate>. Web Speech: pitch = 1 + pitchPct/100, rate = 1 + ratePct/100.",
-  "azureVoices": {
-    "perempuan": "id-ID-GadisNeural",
-    "laki-laki": "id-ID-ArdiNeural"
+  "_note": "Emosi -> nada suara. Suara lokal (Supertonic): speed = 1,05 × (1 + ratePct/100), pitchPct diabaikan. Web Speech: pitch = 1 + pitchPct/100, rate = 1 + ratePct/100.",
+  "supertonicVoices": {
+    "perempuan": "F1",
+    "laki-laki": "M1"
+  },
+  "webSpeechVoices": {
+    "_note": "Kata kunci nama suara Web Speech (tidak peka huruf besar). Tambah setelah melihat 'Suara HP terpilih' di Pengaturan.",
+    "quality": [
+      "Natural",
+      "Neural",
+      "Online",
+      "Premium",
+      "Enhanced"
+    ],
+    "perempuan": [
+      "Gadis",
+      "Damayanti"
+    ],
+    "laki-laki": [
+      "Ardi"
+    ]
   },
   "emotions": {
     "netral": {

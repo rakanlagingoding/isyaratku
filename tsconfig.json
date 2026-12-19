@@ -1,4 +1,10 @@
 {
+  // Vercel type-checks api/ with this root file, not with the references.
+  "compilerOptions": { "target": "ES2022" },
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.api.json" }
+  ]
 }

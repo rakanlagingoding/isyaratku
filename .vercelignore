@@ -1,0 +1,7 @@
+# Vercel turns every file in api/ into a public function; keep the tests out.
+api/*.test.ts
+# This file replaces .gitignore for uploads, so secrets and local files must be listed here too.
+.env
+.env.*
+.vscode
+dist

@@ -1,10 +1,10 @@
-// Mode B (PRD F5): gloss -> sentence with an LLM (Google Gemini). Pure functions only — input
+// Mode B (PRD F5): gloss -> sentence with an LLM (Google Gemini, backup gpt-oss on Groq). Pure functions only — input
 // validation, prompt and response parsing — shared by api/translate.ts and the evaluation.
 // No API key here: the key lives only on the server (api/translate.ts reads it from the environment).
 
-import emotionConfig from '../../data/emotion.json';
-import vocab from '../../data/vocab.json';
-import type { Emotion } from '../../types';
+import emotionConfig from '../../data/emotion.json' with { type: 'json' };
+import vocab from '../../data/vocab.json' with { type: 'json' };
+import type { Emotion } from '../../types.js';
 
 export type TranslateInput = { glosses: string[]; emotion: Emotion; isQuestion: boolean };
 
@@ -65,6 +65,14 @@ const SYSTEM = [
   'Jawab hanya JSON: {"sentence": "..."}.',
 ].join(' ');
 
+// gpt-oss turned TULI into "menulis" or "marah". Sent only with TULI: in every prompt it made Gemini
+// worse on unrelated sentences (DECISIONS #57).
+const TULI_RULE =
+  ' TULI adalah identitas orang yang tidak mendengar: selalu tulis "Tuli" dengan T kapital, jangan diganti kata lain.';
+
+const systemFor = (glosses: readonly string[]) =>
+  glosses.includes('TULI') ? SYSTEM + TULI_RULE : SYSTEM;
+
 const describe = (glosses: readonly string[], isQuestion: boolean, emotion: Emotion) =>
   `Gloss: ${glosses.join(' ')}\nisQuestion: ${isQuestion}\nemosi: ${emotion}`;
 
@@ -76,9 +84,39 @@ export function buildGeminiRequest({ glosses, emotion, isQuestion }: TranslateIn
   ]);
   contents.push({ role: 'user', parts: [{ text: describe(glosses, isQuestion, emotion) }] });
   return {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: systemFor(glosses) }] },
     contents,
     generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+  };
+}
+
+/** Request body for Groq `chat/completions` (OpenAI format); same prompt and examples as Gemini. */
+export function buildGroqRequest({ glosses, emotion, isQuestion }: TranslateInput, model: string) {
+  return {
+    model,
+    messages: [
+      { role: 'system', content: systemFor(glosses) },
+      ...FEW_SHOT.flatMap((ex) => [
+        { role: 'user', content: describe(ex.glosses, ex.isQuestion, 'netral') },
+        { role: 'assistant', content: JSON.stringify({ sentence: ex.sentence }) },
+      ]),
+      { role: 'user', content: describe(glosses, isQuestion, emotion) },
+    ],
+    temperature: 0.2,
+    reasoning_effort: 'low',
+    response_format: {
+      type: 'json_schema',
+      json_schema: {
+        name: 'translation',
+        strict: true,
+        schema: {
+          type: 'object',
+          properties: { sentence: { type: 'string' } },
+          required: ['sentence'],
+          additionalProperties: false,
+        },
+      },
+    },
   };
 }
 
@@ -93,6 +131,16 @@ export function parseGeminiResponse(json: unknown): string {
     .map((p) => p.text ?? '')
     .join('')
     .trim();
+  return parseSentence(text);
+}
+
+/** The sentence from a Groq reply; throws if the reply is not the JSON we asked for. */
+export function parseGroqResponse(json: unknown): string {
+  const reply = json as { choices?: { message?: { content?: string | null } }[] };
+  return parseSentence(reply.choices?.[0]?.message?.content ?? '');
+}
+
+function parseSentence(text: string): string {
   let sentence: unknown;
   try {
     sentence = (JSON.parse(text) as { sentence?: unknown }).sentence;

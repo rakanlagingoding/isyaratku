@@ -31,10 +31,10 @@ describe('StageBar', () => {
     expect(screen.queryByText('detail suara')).not.toBeInTheDocument();
   });
 
-  it('marks a coming-soon stage with "Segera" and still opens its detail', () => {
-    render(<StageBar current={null} renderDetail={detail} comingSoon={['ekspresi']} />);
+  it('marks a stage switched off in Settings with "Mati" and still opens its detail', () => {
+    render(<StageBar current={null} renderDetail={detail} inactive={['ekspresi']} />);
     const ekspresi = screen.getByRole('button', { name: /Ekspresi/ });
-    expect(ekspresi).toHaveTextContent('Segera');
+    expect(ekspresi).toHaveTextContent('Mati');
     fireEvent.click(ekspresi);
     expect(screen.getByText('detail ekspresi')).toBeInTheDocument();
   });

@@ -60,7 +60,7 @@ memakainya dari komponen.
 Sudah selesai: fondasi kamera + deteksi tangan, model abjad dan kata, segmenter, Mode A + evaluasi BLEU/chrF,
 ekspresi wajah, suara Web Speech, PWA (lihat `docs/PROGRESS.md`). Berikutnya:
 1. F5 **Mode B** (`api/translate.ts`, LLM + fallback Mode A) dan perbandingan Mode A vs B di `npm run eval`.
-2. F6 suara Azure (`api/tts.ts`) + fallback Web Speech.
+2. F6 suara lokal (`src/lib/localVoice.ts`) + fallback Web Speech.
 3. Logika untuk halaman Gilang: state Pengaturan (`settingsStore` persist), STT untuk Percakapan, kalibrasi wajah.
 4. Optimasi FPS, review dan merge semua PR, menjaga `docs/PROGRESS.md` dan `docs/DECISIONS.md`.
 

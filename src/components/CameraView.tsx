@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CameraError,
+  LOW_VIDEO_CONSTRAINTS,
   cameraErrorMessage,
   openCamera,
   stopStream,
   type CameraErrorKind,
 } from '../lib/camera';
-import { drawHands, handCount, toHandFrame } from '../lib/landmarks';
-import { FpsMeter } from '../lib/fps';
+import { DETECT_FPS, detectIntervalMs } from '../lib/detectRate';
+import { drawFaceBox, drawHands, handCount, toHandFrame, type FaceBox } from '../lib/landmarks';
+import { FpsMeter, MinuteFps } from '../lib/fps';
+import { LOW_FPS_FACE_EVERY, LowFpsGuard, type SaveLevel } from '../lib/lowFps';
 import { webglRendererName } from '../lib/delegate';
 import { delegateCacheKey, loadCachedDelegate, saveCachedDelegate } from '../lib/delegateCache';
 import { HandSmoother, tweenHands } from '../lib/smoothing';
@@ -24,6 +27,13 @@ type DebugStats = {
   delegate: string;
   resolution: string;
   loadInfo: string;
+  /** Frame rate the detector is fed at now: active or idle (DECISIONS #45). */
+  targetFps: number;
+  /** Power-saving step on a slow phone (PRD §10). */
+  saveLevel: SaveLevel;
+  /** Average FPS while signing in minute 1 and minute 5, for the metric table. */
+  fpsMin1: number | null;
+  fpsMin5: number | null;
 };
 
 type Props = {
@@ -34,6 +44,10 @@ type Props = {
   onFrame?: (frame: HandFrame, aspect: number) => void;
   /** Face blendshapes every few frames (F13); null = no face in view. */
   onFace?: (blendshapes: Blendshapes | null, timestamp: number) => void;
+  /** Load the face landmarker (Pengaturan > Ekspresi wajah); changing it restarts the detector. */
+  face?: boolean;
+  /** Emotion label drawn on the face box (F7 `EmotionBadge`); empty = box only. */
+  faceLabel?: string;
 };
 
 const STAGE_TEXT: Record<LoadStage, string> = {
@@ -42,29 +56,43 @@ const STAGE_TEXT: Record<LoadStage, string> = {
   calibrate: 'Menyesuaikan dengan perangkat…',
 };
 
+/**
+ * Longest side of the frame sent to the detector (DECISIONS #51). MediaPipe shrinks the frame to
+ * 192 px for palm detection anyway; a smaller bitmap is cheaper to create, transfer and upload.
+ * shortcut: fixed size, a far hand gets fewer pixels; raise it if far hands are missed.
+ */
+const DETECT_LONG_SIDE = 384;
+
 /** The detector runs in a module worker; without Worker support the camera page cannot work. */
 const WORKER_SUPPORTED = typeof Worker !== 'undefined';
 
 const formatMs = (ms: number | null) => (ms === null ? 'gagal' : `${ms.toFixed(0)}ms`);
 const formatSec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+const formatFps = (fps: number | null) => (fps === null ? '–' : fps.toFixed(0));
 
-export default function CameraView({ onFrame, onFace }: Props) {
+export default function CameraView({ onFrame, onFace, face = false, faceLabel = '' }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onFrameRef = useRef(onFrame);
   const onFaceRef = useRef(onFace);
+  const faceLabelRef = useRef(faceLabel);
   const [status, setStatus] = useState<Status>(WORKER_SUPPORTED ? 'starting' : 'error');
   const [stage, setStage] = useState<LoadStage>('download');
   const [errorKind, setErrorKind] = useState<CameraErrorKind | 'model'>(
     WORKER_SUPPORTED ? 'unknown' : 'unsupported',
   );
   const [attempt, setAttempt] = useState(0);
+  const [errorDetail, setErrorDetail] = useState('');
   const [stats, setStats] = useState<DebugStats>({
     fps: 0,
     detectMs: 0,
     delegate: '-',
     resolution: '-',
     loadInfo: '',
+    targetFps: 0,
+    saveLevel: 0,
+    fpsMin1: null,
+    fpsMin5: null,
   });
   const [hands, setHands] = useState(0);
   const debug = useSettingsStore((s) => s.debug);
@@ -74,7 +102,8 @@ export default function CameraView({ onFrame, onFace }: Props) {
   useEffect(() => {
     onFrameRef.current = onFrame;
     onFaceRef.current = onFace;
-  }, [onFrame, onFace]);
+    faceLabelRef.current = faceLabel;
+  }, [onFrame, onFace, faceLabel]);
 
   useEffect(() => {
     if (!WORKER_SUPPORTED) return;
@@ -92,10 +121,11 @@ export default function CameraView({ onFrame, onFace }: Props) {
         cameraReady && detectorReady ? 'running' : cameraReady ? 'loading-model' : 'starting',
       );
     };
-    const fail = (kind: CameraErrorKind | 'model') => {
+    const fail = (kind: CameraErrorKind | 'model', detail = '') => {
       if (cancelled) return;
       failed = true;
       setErrorKind(kind);
+      setErrorDetail(detail);
       setStatus('error');
     };
 
@@ -103,10 +133,13 @@ export default function CameraView({ onFrame, onFace }: Props) {
     let acceptingFrames = false; // worker asked for frames (calibrating or ready)
     let frameInFlight = false; // at most one frame at a time -> always the newest frame
     let lastVideoTime = -1;
+    let lastSentAt = -Infinity;
+    let lastHandAt = 0; // reset when the detector is ready, so the first seconds are not idle
 
     // Rendering state.
     const smoother = new HandSmoother();
     let target: HandFrame | null = null; // latest smoothed detection
+    let faceBox: FaceBox | null = null; // latest face box (face runs every few frames)
     let display: HandFrame | null = null; // what is drawn, tweened toward target
     let lastRender = performance.now();
 
@@ -116,6 +149,22 @@ export default function CameraView({ onFrame, onFace }: Props) {
     let loadInfo = '';
     let detectMsAvg = 0;
     let lastUiUpdate = 0;
+    let minutes: MinuteFps | null = null; // starts when the detector is ready
+
+    // Slow phone: lower the camera, then the face cadence (PRD §10).
+    const guard = new LowFpsGuard();
+    const saveLoad = (level: SaveLevel) => {
+      console.info('Low FPS: power-saving step', { level });
+      if (level === 1) {
+        stream
+          ?.getVideoTracks()[0]
+          ?.applyConstraints(LOW_VIDEO_CONSTRAINTS)
+          .catch((err: unknown) => console.warn('Camera resolution not lowered', err));
+      } else {
+        const msg: ToWorker = { type: 'faceEvery', n: LOW_FPS_FACE_EVERY };
+        worker.postMessage(msg);
+      }
+    };
 
     const cacheKey = delegateCacheKey(renderer, navigator.userAgent);
     const mountedAt = performance.now();
@@ -127,11 +176,30 @@ export default function CameraView({ onFrame, onFace }: Props) {
       type: 'module',
     });
 
+    let resizeOk = true; // false once the browser rejects resize options (then send full frames)
+    const grab = (video: HTMLVideoElement): Promise<ImageBitmap> => {
+      const scale = Math.min(1, DETECT_LONG_SIDE / Math.max(video.videoWidth, video.videoHeight));
+      if (!resizeOk || scale >= 1) return createImageBitmap(video);
+      const opts: ImageBitmapOptions = {
+        resizeWidth: Math.round(video.videoWidth * scale),
+        resizeHeight: Math.round(video.videoHeight * scale),
+        resizeQuality: 'low',
+      };
+      return createImageBitmap(video, opts).catch(() =>
+        // Full size works but resized failed: the option is the problem, stop using it.
+        createImageBitmap(video).then((bitmap) => {
+          resizeOk = false;
+          console.warn('createImageBitmap resize unsupported; sending full frames');
+          return bitmap;
+        }),
+      );
+    };
+
     const sendFrame = (video: HTMLVideoElement) => {
       frameInFlight = true;
       lastVideoTime = video.currentTime;
       const timestamp = performance.now();
-      createImageBitmap(video)
+      grab(video)
         .then((bitmap) => {
           if (cancelled) return bitmap.close();
           const msg: ToWorker = { type: 'frame', bitmap, timestamp };
@@ -148,7 +216,15 @@ export default function CameraView({ onFrame, onFace }: Props) {
       const canvas = canvasRef.current;
       if (!video || !canvas || video.readyState < 2) return;
 
-      if (acceptingFrames && !frameInFlight && video.currentTime !== lastVideoTime) {
+      // Calibration is a benchmark: unthrottled. After that, rate-limit (DECISIONS #45).
+      const interval = detectorReady ? detectIntervalMs(lastHandAt, now) : 0;
+      if (
+        acceptingFrames &&
+        !frameInFlight &&
+        video.currentTime !== lastVideoTime &&
+        now - lastSentAt >= interval
+      ) {
+        lastSentAt = now;
         sendFrame(video);
       }
 
@@ -161,7 +237,10 @@ export default function CameraView({ onFrame, onFace }: Props) {
       if (target) {
         display = tweenHands(display, target, dt);
         const ctx = canvas.getContext('2d');
-        if (ctx) drawHands(ctx, display, canvas.width, canvas.height);
+        if (ctx) {
+          drawHands(ctx, display, canvas.width, canvas.height);
+          if (faceBox) drawFaceBox(ctx, faceBox, faceLabelRef.current, canvas.width, canvas.height);
+        }
       }
     };
 
@@ -182,6 +261,8 @@ export default function CameraView({ onFrame, onFace }: Props) {
           frameInFlight = false;
           acceptingFrames = true;
           detectorReady = true;
+          lastHandAt = performance.now();
+          minutes = new MinuteFps(lastHandAt);
           if (!msg.cached) saveCachedDelegate(cacheKey, msg.delegate);
           const { GPU, CPU } = msg.benchmarkMs;
           if (msg.cached) {
@@ -212,38 +293,50 @@ export default function CameraView({ onFrame, onFace }: Props) {
           }
           const frame = smoother.apply(toHandFrame(msg, msg.timestamp));
           target = frame;
+          const handsNow = handCount(frame);
+          if (handsNow > 0) lastHandAt = msg.timestamp;
           const v = videoRef.current;
           const aspect = v && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
           onFrameRef.current?.(frame, aspect);
+          if (msg.faceBox !== undefined) faceBox = msg.faceBox;
           if (msg.blendshapes !== undefined) onFaceRef.current?.(msg.blendshapes, msg.timestamp);
 
           detectMsAvg = detectMsAvg === 0 ? msg.detectMs : detectMsAvg * 0.9 + msg.detectMs * 0.1;
           const fps = meter.tick(msg.timestamp);
+          const active = detectIntervalMs(lastHandAt, msg.timestamp) === 1000 / DETECT_FPS;
+          if (active) minutes?.add(msg.timestamp, fps);
+          if (guard.update(fps, active, msg.timestamp)) saveLoad(guard.level);
           if (msg.timestamp - lastUiUpdate > 250 && !cancelled) {
             // Throttle React updates; the canvas itself is drawn every display frame.
             lastUiUpdate = msg.timestamp;
             const video = videoRef.current;
-            setHands(handCount(frame));
+            setHands(handsNow);
             setStats({
+              targetFps: Math.round(1000 / detectIntervalMs(lastHandAt, msg.timestamp)),
               fps,
               detectMs: detectMsAvg,
               delegate: delegateText,
-              resolution: video ? `${video.videoWidth}×${video.videoHeight}` : '-',
+              resolution: video
+                ? `${video.videoWidth}×${video.videoHeight}${resizeOk ? ` → ${DETECT_LONG_SIDE}` : ''}`
+                : '-',
               loadInfo,
+              saveLevel: guard.level,
+              fpsMin1: minutes?.average(1) ?? null,
+              fpsMin5: minutes?.average(5) ?? null,
             });
           }
           break;
         }
         case 'error':
-          fail('model');
+          fail('model', msg.message);
           break;
       }
     };
     worker.onerror = (event) => {
       console.error('Hand detector worker crashed', event);
-      fail('model');
+      fail('model', `worker: ${event.message || 'gagal dijalankan'}`);
     };
-    const init: ToWorker = { type: 'init', preferred: loadCachedDelegate(cacheKey) };
+    const init: ToWorker = { type: 'init', preferred: loadCachedDelegate(cacheKey), face };
     worker.postMessage(init);
 
     const startCamera = async () => {
@@ -269,15 +362,26 @@ export default function CameraView({ onFrame, onFace }: Props) {
 
     void startCamera();
 
+    // Hidden tab / locked screen: stop detecting and mute the camera; keep worker and model loaded
+    // so coming back is instant (DECISIONS #45).
+    const onVisibility = () => {
+      const hidden = document.visibilityState === 'hidden';
+      stream?.getVideoTracks().forEach((t) => (t.enabled = !hidden));
+      cancelAnimationFrame(rafId);
+      if (!hidden && cameraReady && !cancelled) rafId = requestAnimationFrame(loop);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       cancelAnimationFrame(rafId);
       stopStream(stream);
       const close: ToWorker = { type: 'close' };
       worker.postMessage(close);
       worker.terminate();
     };
-  }, [attempt, renderer]);
+  }, [attempt, renderer, face]);
 
   const errorText =
     errorKind === 'model'
@@ -301,15 +405,25 @@ export default function CameraView({ onFrame, onFace }: Props) {
       />
 
       {status === 'running' && (
-        <div className="absolute top-3 left-3 rounded-full bg-black/60 px-3 py-1 text-sm text-white">
+        <div className="absolute top-3 left-3 rounded-full bg-black/60 px-3 py-1 text-sm font-medium text-white">
           {hands === 0 ? 'Tangan tidak terlihat' : `${hands} tangan terdeteksi`}
         </div>
       )}
 
       {debug && status === 'running' && (
         <div className="absolute top-3 right-3 rounded bg-black/70 px-2 py-1 text-right font-mono text-sm leading-tight text-lime-300">
-          <div>{stats.fps.toFixed(0)} FPS deteksi</div>
+          <div>
+            {stats.fps.toFixed(0)} FPS deteksi (target {stats.targetFps})
+          </div>
           <div>deteksi {stats.detectMs.toFixed(0)} ms</div>
+          <div>
+            menit 1: {formatFps(stats.fpsMin1)} · menit 5: {formatFps(stats.fpsMin5)}
+          </div>
+          {stats.saveLevel > 0 && (
+            <div className="text-amber-300">
+              hemat: kamera 480×360{stats.saveLevel === 2 ? ` · wajah /${LOW_FPS_FACE_EVERY}` : ''}
+            </div>
+          )}
           <div>{stats.delegate}</div>
           <div>{stats.resolution}</div>
           <div className="text-xs text-slate-300">{stats.loadInfo}</div>
@@ -324,7 +438,7 @@ export default function CameraView({ onFrame, onFace }: Props) {
         >
           {status === 'starting' ? 'Membuka kamera…' : STAGE_TEXT[stage]}
           {status === 'starting' && (
-            <span className="text-base text-slate-300">
+            <span className="text-base text-white/85">
               Video hanya diproses di HP ini dan tidak dikirim ke mana pun.
             </span>
           )}
@@ -334,16 +448,20 @@ export default function CameraView({ onFrame, onFace }: Props) {
       {status === 'error' && (
         <div
           role="alert"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-900 p-6 text-center"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-card p-6 text-center"
         >
-          <p className="text-lg text-white">{errorText}</p>
+          <p className="text-lg">{errorText}</p>
+          {/* Technical cause, so a phone user can report it (no console on iOS without a Mac). */}
+          {errorDetail && (
+            <p className="max-w-full font-mono text-sm break-words text-sub">{errorDetail}</p>
+          )}
           <button
             type="button"
             onClick={() => {
               setStatus('starting');
               setAttempt((n) => n + 1);
             }}
-            className="min-h-12 rounded-xl bg-sky-500 px-6 text-lg font-semibold text-slate-950 active:bg-sky-400"
+            className="btn btn-tint px-6"
           >
             Coba lagi
           </button>

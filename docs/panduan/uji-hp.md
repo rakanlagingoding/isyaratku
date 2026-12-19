@@ -1,0 +1,86 @@
+# Uji di HP — daftar periksa dan kalibrasi (Rakan)
+
+Isi kolom **Hasil** saat menguji, lalu salin angka ke tabel "Hasil metrik" di `docs/PROGRESS.md`.
+
+## Persiapan
+
+1. Buka **https://isyaratku-ecru.vercel.app** di HP (iPhone: Safari atau Chrome; Android: Chrome).
+2. Muat ulang **2 kali** agar service worker memakai versi terbaru.
+3. Pengaturan: nyalakan **Mode debug**. Catat model HP, versi OS, browser: ______________________
+4. HP harus online: suara bawaan dibuat di server (tanpa unduhan model).
+
+Kalau waktu terbatas, kerjakan bagian **5** dan **2** dulu: suara bawaan lewat server belum pernah diuji di HP.
+
+Menguji perubahan yang belum di-deploy: pakai tunnel, lihat `README.md` bagian "Deploy dan uji di HP".
+
+## 1. Gerak dan kata terkunci (DECISIONS #51)
+
+Mode **Kata**, tekan **Mulai**.
+
+| Langkah | Lulus jika | Hasil |
+| --- | --- | --- |
+| Tahan tangan diam di depan kamera | Baris `gerak` terbaca **diam**. Jika tidak, catat angkanya | |
+| Gerakkan tangan pelan seperti berisyarat | Terbaca **bergerak** | |
+| Peragakan `HALO`, lalu diam sejenak | Chip muncul **setelah** berhenti, bukan saat masih bergerak | |
+| Peragakan 10 kata, jeda di antaranya | Catat: benar ___ / salah ___ / tidak muncul ___ | |
+| Mundur ±1,5 m dari kamera | Tangan tetap terdeteksi | |
+
+Jika tangan yang ditahan tetap terbaca "bergerak": naikkan `STILL_SPEED` di `src/lib/motion.ts`
+(sekarang 0,25) ke sedikit di atas angka tertinggi yang terbaca saat diam. Jika chip muncul saat masih bergerak
+pelan: turunkan. Jika terlalu cepat atau lambat terkunci: ubah `holdMs` (350) di `src/lib/segmenter.ts`.
+
+## 2. Performa
+
+| Metrik | Target | Cara ukur | Hasil |
+| --- | --- | --- | --- |
+| FPS menit 1 | ≥ 15 | HUD, setelah 1 menit berisyarat | |
+| FPS menit 5 | ≥ 15 | HUD, setelah 5 menit berisyarat | |
+| Baris kuning `hemat:` | tidak muncul | HUD | |
+| Isyarat → suara, suara HP | ≤ 2 dtk | ganti sumber suara di Pengaturan, 5 kalimat | |
+| Isyarat → suara, suara IsyaratKu | ≤ 2 dtk | setelah bagian 5 selesai, 5 kalimat | |
+| Isyarat → suara, Mode A + suara HP | ≤ 2 dtk | pembanding tanpa internet, 5 kalimat | |
+
+Catatan: angka latensi dihitung dari chip terakhir sampai suara mulai, termasuk jeda akhir kalimat. Menekan
+**Jeda** di tengah kalimat merusak angka; muat ulang halaman sebelum mengukur.
+
+## 3. Ekspresi wajah
+
+| Langkah | Lulus jika | Hasil |
+| --- | --- | --- |
+| Terjemah › ketuk tahap Ekspresi › kalibrasi 2 dtk | Berhasil, bukan "Wajah tidak terlihat" | |
+| Senyum, lalu wajah netral | Label berubah ≤ 0,5 dtk | |
+| 10 kalimat dengan **alis naik** (mis. `DIA BAIK`) | Berakhir `?`: ___ / 10 (target ≥ 8) | |
+| 10 kalimat wajah netral | Berakhir `.`: ___ / 10 | |
+
+## 4. Penerjemah dan suara
+
+| Langkah | Lulus jika | Hasil |
+| --- | --- | --- |
+| Pengaturan › Mode B, 5 kalimat, ketuk tahap Interpretasi | Tertulis "Mode B", bukan "Mode A — Mode B gagal" | |
+| Kata yang ditambah penerjemah | Digaris bawah | |
+| Ucapkan kalimat segera setelah aplikasi dibuka | Suara HP yang keluar, tetap bersuara | |
+| Mode pesawat setelah halaman termuat | Mode A + suara jalan | |
+
+## 5. Suara IsyaratKu di HP (DECISIONS #62)
+
+Suara dibuat di server, tanpa unduhan model. Uji di iPhone 13 **dan** satu HP Android.
+
+| Langkah | Harapan | iPhone | Android |
+| --- | --- | --- | --- |
+| Muat ulang aplikasi 2 kali, kamera menyala 2 menit | Halaman tidak memuat ulang sendiri | | |
+| Buka Pengaturan › Sumber suara | "Suara IsyaratKu" terpilih, tidak ada unduhan | | |
+| Tunggu ±10 detik, lalu ucapkan 5 kalimat di Terjemah | Suara IsyaratKu yang keluar, bukan suara HP | | |
+| Tekan tombol pengeras suara 5 kali, hitung sampai terdengar | ≤ 2 dtk per kalimat pendek | | |
+| Ganti ke **Laki-laki** | Suara M1 | | |
+| Berisyarat 5 menit | FPS tetap ≥ 15, tab tidak tertutup | | |
+| Mode pesawat, ucapkan satu kalimat | Suara HP yang keluar | | |
+| Dengarkan "Saya Tuli." | Terdengar "Tuli", bukan "tulis" | | |
+
+## 6. Utang uji Fase 1–3 dan 5
+
+| Langkah | Lulus jika | Hasil |
+| --- | --- | --- |
+| Tolak izin kamera | Pesan jelas + "Coba lagi" | |
+| Mode **Abjad**: eja nama | Huruf → chip → terucap | |
+| Percakapan: tahan mikrofon, bicara | Teks muncul; izin ditolak → pesan | |
+| Chrome Android: menu › Instal aplikasi | Terpasang dan terbuka | |

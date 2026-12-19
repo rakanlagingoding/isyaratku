@@ -7,7 +7,7 @@ Salin satu perintah per sesi. Tunggu agent selesai dan uji hasilnya sebelum lanj
 ## Sesi 0 — Cek pemahaman (wajib, sebelum coding)
 
 ```
-Baca CLAUDE.md, docs/CONTEXT.md, PRD.md, docs/PROGRESS.md, docs/DECISIONS.md, dan file di src/data/.
+Baca CLAUDE.md, docs/arsip/konteks-perencanaan.md, PRD.md, docs/PROGRESS.md, docs/DECISIONS.md, dan file di src/data/.
 Jelaskan ulang project ini dengan kata-katamu sendiri:
 1) apa yang dibuat dan untuk siapa,
 2) alur data dari kamera sampai suara,

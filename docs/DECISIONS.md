@@ -300,3 +300,346 @@ terpicu) dan suara bernada netral. Kode F13 (`emotion.ts` + tes, worker, store) 
   `endTranslation` menampilkan hasil. Pilihan Mode A/B di Pengaturan (`settingsStore.translator`, default Mode A).
 - **Evaluasi:** `npm run eval` memanggil Gemini untuk 72 pasangan (jeda `LLM_EVAL_DELAY_MS`, coba ulang 3×). Satu
   pasangan gagal → skor Mode B dikosongkan untuk semua subset (A dan B harus dinilai pada kalimat yang sama).
+
+### #41 — 2026-11-27 — Suara Azure lewat `/api/tts` (REST, tanpa SDK)
+- **Server (`api/tts.ts`):** REST `POST https://{region}.tts.speech.microsoft.com/cognitiveservices/v1` dengan SSML,
+  output `audio-24khz-48kbitrate-mono-mp3`. Tanpa SDK Azure, jadi **tanpa dependency baru**. Pitch/rate per emosi dari
+  `prosody.json`. Teks di-escape XML (tidak bisa menyisipkan tag SSML). Input dibatasi: `text` ≤ 300 karakter,
+  `emotion` dari `prosody.json`, `voice` hanya dari `azureVoices` (default `AZURE_TTS_VOICE`). Timeout 3 dtk, rate
+  limit 30/menit per IP (limiter dipindah ke `api/_rateLimit.ts`, dipakai bersama `/api/translate`).
+- **Klien (`speech.ts`):** `speak()` tetap sinkron dan signature-nya sama. Azure dipakai bila online. Web Speech dipakai
+  bila HTTP gagal, timeout 3 dtk, atau `play()` ditolak. **503 (key kosong) → Azure dilewati sampai halaman dimuat
+  ulang**, agar tanpa key tidak ada request sia-sia tiap kalimat. Ucapan yang dibatalkan (kalimat baru / Hapus) tidak
+  memicu fallback dan tidak memanggil `onEnd`.
+- **iOS:** satu elemen `Audio` dipakai bersama. `unlockSpeech()` (dipanggil saat "Mulai") memutar WAV senyap 1 sampel
+  di elemen itu, supaya `play()` dari loop kamera tidak diblokir.
+- **Dev:** plugin di `vite.config.ts` kini memasang `/api/translate` dan `/api/tts`, membaca `LLM_*` dan `AZURE_*`, dan
+  menulis body sebagai biner (sebelumnya `.text()`, yang merusak MP3).
+- **Belum:** pilihan suara/provider di Pengaturan (F11), cache audio.
+
+### #42 — 2026-11-28 — Suara AI utama: Gemini TTS; suara pria/wanita dipilih di Pengaturan
+**Alasan:** akun Azure tidak bisa dibuat (AADSTS50020: akun pribadi tanpa langganan Azure). Gemini TTS memakai
+`LLM_API_KEY` yang sudah dipakai Mode B, jadi tidak ada akun/key baru. Bahasa Indonesia didukung; free tier "Free of
+charge" (RPM/RPD dicek di AI Studio).
+- **Provider di `/api/tts`:** `LLM_API_KEY` ada → Gemini (`POST {LLM_BASE_URL}/interactions`, model `TTS_MODEL`,
+  default `gemini-3.8-flash-tts`, jawaban WAV 24 kHz utuh). Hanya `AZURE_SPEECH_KEY` → Azure (#41). Keduanya kosong →
+  503 → klien pakai Web Speech.
+- **Emosi:** Gemini memakai teks gaya (`prosody.json` `emotions.*.style`) sebagai anotasi `speech_metadata`, bukan
+  awalan "Say cheerfully:" (model 3.x bisa ikut membacanya). Azure tetap memakai pitch/rate persen.
+- **Suara:** klien mengirim jenis suara `perempuan | laki-laki` (Pengaturan, `settingsStore.voice`); server memetakan
+  ke `geminiVoices` (Kore/Charon) atau `azureVoices` (Gadis/Ardi). Nama suara provider tidak diterima dari klien.
+  Kore/Charon dipilih dari pengetahuan umum (tabel resmi tidak memberi label gender); ganti di `prosody.json` jika
+  hasil dengar tidak cocok.
+- **Ditolak: tebak gender dari wajah.** Risiko salah tebak (mempermalukan pengguna di depan lawan bicara), butuh model
+  + dependency baru dan beban FPS, dan di luar PRD (F11 sudah meminta pilihan manual Gadis/Ardi).
+- **Belum:** Web Speech tidak memilih suara pria/wanita (API browser tidak memberi label gender).
+
+### #43 — 2026-11-28 — Batas tunggu suara AI 8 dtk (server) / 9 dtk (klien)
+**Alasan:** uji dengan key asli: Gemini TTS butuh 4,6–5,7 dtk per kalimat pendek (`gemini-3.8-flash-tts` dan
+`-flash-lite-tts` hampir sama). Dengan batas 3 dtk (PRD F6) suara AI tidak pernah sempat terdengar. Server memakai
+`TTS_TIMEOUT_MS` (default 8000), klien `AI_VOICE_TIMEOUT_MS` = 9000 (lebih lama dari server, pola sama dengan Mode B).
+**Konsekuensi:** latensi isyarat → suara (target PRD ≤ 2 dtk) tidak tercapai dengan suara AI; Web Speech tetap
+seketika. Usulan: pilihan provider "Suara AI / Suara HP" di Pengaturan (PRD F11) agar pengguna bisa memilih cepat vs
+bagus.
+
+### #44 — 2026-11-28 — Suara utama = suara HP (Web Speech) dengan pemilihan suara terbaik; suara AI opsional
+**Alasan:** uji key asli: Gemini TTS free tier hanya **10 request/hari** (HTTP 429 "limit: 10 requests per day on
+Free Tier") dan ~5 dtk per kalimat (#43); target PRD isyarat → suara ≤ 2 dtk. Web Speech langsung (0 dtk) dan
+offline. Kualitasnya bergantung pada suara yang dipilih, jadi `pickVoice` kini memberi skor: jenis suara cocok +4,
+kata kualitas ("Natural", "Online", ...) +2, suara network +1, `id-ID` persis +1. Kata kunci ada di `prosody.json`
+`webSpeechVoices` agar bisa ditambah tanpa ubah kode. Di Edge ini memilih suara neural Microsoft gratis
+"Gadis/Ardi Online (Natural)".
+- **Pengaturan:** sumber suara `settingsStore.speechProvider` = `webspeech` (default) | `ai` (`/api/tts`, Gemini atau
+  Azure, tetap fallback ke suara HP). Halaman Pengaturan menampilkan nama suara HP yang terpilih.
+- **Ditolak:** Google Cloud WaveNet (butuh billing/kartu), Piper di browser (dependency + unduh ±60 MB, satu suara),
+  hapus Web Speech (pengguna Tuli bisa kehilangan suara saat offline/kuota habis).
+
+### #45 — 2026-11-30 — Laju deteksi dibatasi 20 fps, 5 fps tanpa tangan, berhenti saat tab tersembunyi
+**Masalah:** `CameraView` mengirim frame ke worker setiap kali worker bebas (iPhone 31 FPS), padahal model kata hanya
+memakai 15 fps (#37). Separuh kerja GPU/CPU terbuang → HP panas → throttling termal (lag yang muncul setelah
+beberapa menit). Deteksi juga tetap penuh saat tidak ada tangan, dan kamera tetap menyala saat tab disembunyikan.
+- **Laju:** `src/lib/detectRate.ts` — `DETECT_FPS` 20 (di atas 15 agar jitter rAF tidak membuat window kata kekurangan
+  frame), `IDLE_FPS` 5 setelah `IDLE_AFTER_MS` 1,5 dtk tanpa tangan (lebih lama dari jeda kalimat kata 1 dtk; semua jeda
+  segmenter berbasis waktu, jadi laju lebih rendah tidak mengubah logikanya). Kalibrasi delegate (#12) tidak dibatasi.
+- **Tab tersembunyi:** `visibilitychange` → rAF berhenti dan track video `enabled = false`; worker + model tetap
+  dimuat sehingga kembali ke tab langsung jalan.
+- **Debug:** HUD menampilkan target laju (20/5); di bawah kamera tampil ms klasifikasi rata-rata.
+- **Ditunda:** memperkecil frame sebelum dikirim (`createImageBitmap` `resizeWidth` 320) — baru dicoba jika angka HP
+  setelah perubahan ini masih < 15 FPS (risiko akurasi tangan jauh, dukungan Safari lama).
+- **Ditolak:** `numHands: 1` (abjad BISINDO dua tangan, #16); model tangan lebih kecil (MediaPipe Tasks hanya punya satu).
+- **UI 360 px (bug 2026-11-26):** pilihan Abjad/Kata dan tombol Mulai/Ulang/Hapus digabung jadi satu baris (semua ≥ 48 px).
+  StageBar tetap 4 tahap (CLAUDE.md), tidak diubah.
+
+### #46 — 2026-11-30 — F8 Percakapan, `TranslationText` (addedWords), ambang keyakinan di Pengaturan
+- **Pipeline isyarat dibagi:** logika `TranslatePage` dipindah apa adanya ke `src/hooks/useSignTranslation.ts`
+  (tambahan: `onSentence` untuk riwayat chat, ambang dari Pengaturan, ms klasifikasi untuk debug). Overlay kamera
+  (`SignOverlay`), `ModeToggle`, `RunButton` dipakai Terjemah dan Percakapan, jadi tidak ada markup ganda.
+- **STT di file sendiri** `src/lib/stt.ts`, bukan di `speech.ts` (pohon file PRD menaruh keduanya di `speech.ts`):
+  `speech.ts` sudah ±230 baris TTS. Web Speech `SpeechRecognition` `id-ID`, `interimResults`, `continuous = false`
+  (mode continuous menggandakan hasil di Chrome Android; satu ucapan per tahan cukup). Hasil final dipanggil sekali
+  dari `onend`. Error dipetakan ke 3 pesan (izin ditolak, butuh internet, gagal); `no-speech`/`aborted` diam.
+  Mikrofon berhenti saat tombol dilepas, `pointercancel`/`pointerleave`, dan saat halaman ditinggalkan; suara HP
+  dihentikan saat mikrofon mulai agar tidak ikut terekam. Kode kita tidak mengirim audio; recognizer Chrome sendiri
+  memakai layanan Google (disebut di PRD). Safari/Firefox tanpa API → tombol nonaktif dengan alasan.
+- **Riwayat** `chatStore` (Zustand, tidak di-persist): bertahan saat pindah halaman, hilang saat reload ("selama sesi").
+- **addedWords** (`src/lib/translator/addedWords.ts`, PRD §F5 baris "dihitung di klien"): kata di kalimat yang bukan
+  kata `lexicon.json` dari gloss input (FS: → nama). Urutan berubah bukan tambahan; bentuk kata berubah (mis. LLM
+  "meminum") dihitung tambahan. `sessionStore.sentenceGlosses` menyimpan gloss sumber kalimat terakhir (Mode A dan B).
+  Garis bawah + keterangan kecil hanya muncul jika ada kata tambahan. `translateRuleBased` tidak diubah (#32 tetap).
+- **Ambang keyakinan** `settingsStore.threshold` (default 0,8, dibatasi 0,5–0,95, NaN → default), slider langkah 0,05.
+  Mengubah ambang membuat ulang segmenter; chip yang sudah ada tetap bagian kalimat terbuka.
+- **Tidak dibuat:** tangan dominan (fitur dua tangan tidak memakai handedness, jadi tidak akan berefek), mode gelap
+  (aplikasi selalu gelap), ekspresi on/off + kalibrasi wajah (ditunda #39), `EmotionBadge` (#39).
+
+### #47 — 2026-11-30 — Ekspresi wajah aktif lagi (mengganti #39) + kotak/label emosi + kalibrasi wajah netral
+Pemilik ingin tahap **Emotion Detection** seperti video acuan (`docs/REFERENCE-VIDEO.md`): kotak di wajah dengan label
+emosi, alis naik menjadikan kalimat tanya (R9), nada suara mengikuti emosi.
+- **Aktif secara bawaan** (`emotion.json` `enabled: true` = nilai awal `settingsStore.faceEnabled`), dengan sakelar
+  **Pengaturan › Ekspresi wajah** untuk HP lemah. Worker menerima `face` di pesan `init` (bukan cek statis lagi);
+  mengubah sakelar membuat ulang worker. Beban: wajah tiap 3 deteksi, dan deteksi sudah dibatasi 20/5 fps (#45).
+- **Kotak + label** (`EmotionBadge` PRD F7): worker menghitung kotak dari landmark wajah (`faceBoxOf`, angka 0–1 saja,
+  tidak ada gambar keluar dari worker) dan `CameraView` menggambarnya dengan `drawFaceBox`. Kanvas dicerminkan CSS,
+  jadi label digambar dengan `scale(-1, 1)` agar terbaca. Label = emosi live; diperbarui walau belum menekan Mulai,
+  tetapi `FaceTracker` (ringkasan kalimat) tetap hanya mengumpulkan saat berjalan.
+- **Kalibrasi wajah netral** (PRD F13): di Terjemah › ketuk tahap Ekspresi › tombol. 2 dtk (`CALIBRATION_MS`) blendshape
+  mentah dikumpulkan; `calibrateFace` = rata-rata tiap blendshape yang dipakai aturan (min. 5 frame wajah, kalau kurang
+  → "Wajah tidak terlihat"). Disimpan di `settingsStore.faceBaseline` (persist), bisa dihapus di Pengaturan.
+  Skor dinormalisasi `clamp((v − base) / (1 − base))` sebelum dibandingkan dengan ambang `emotion.json`; tanpa baseline
+  hasilnya identik dengan sebelumnya (tes lama tetap lulus). Tujuannya: wajah istirahat yang tampak sedikit tersenyum
+  atau beralis naik tidak lagi terbaca senang/bertanya terus.
+- **StageBar:** `comingSoon`/"Segera" diganti `inactive`/"Mati" (wajah dimatikan pengguna, bukan fitur yang belum ada).
+- **Ditolak:** menggeser ambang (`gte + base`) — bisa melewati 1 untuk wajah istirahat yang tinggi; normalisasi tetap
+  dalam 0–1.
+
+### #48 — 2026-11-30 — Pedoman perilaku agen Karpathy ditambahkan ke CLAUDE.md
+Isi `CLAUDE.md` dari `multica-ai/andrej-karpathy-skills` (MIT) diunduh dengan `curl` lalu ditempel di akhir
+`CLAUDE.md`, di bawah judul "Pedoman perilaku agen (Karpathy)". Judul diturunkan satu tingkat dan isinya tidak diubah.
+- **Alasan:** mengurangi asumsi diam-diam, abstraksi berlebihan, dan diff di luar permintaan saat agen AI bekerja.
+- **Prioritas:** jika ada yang bertentangan, aturan IsyaratKu di bagian atas `CLAUDE.md` yang menang.
+- **Ditolak:** memasang lewat `/plugin` Claude Code. Cara itu hanya berlaku di mesin masing-masing, tidak ikut repo,
+  sehingga anggota tim lain tidak mendapatkannya.
+
+### #49 — 2026-11-30 — Mode hemat otomatis (PRD §10) + alat ukur FPS dan latensi di Mode debug
+**Masalah:** PRD §10 meminta penurunan beban bertahap jika FPS < 12, tetapi resolusi kamera dan laju wajah tetap.
+Kolom FPS dan latensi di tabel metrik PROGRESS kosong karena tidak ada angka yang bisa dibaca saat uji HP.
+- **Mode hemat** (`src/lib/lowFps.ts`, `LowFpsGuard`): FPS deteksi < 12 selama 3 dtk → kamera `applyConstraints`
+  480×360 (`LOW_VIDEO_CONSTRAINTS`, tetap 4:3). Masih < 12 selama 3 dtk berikutnya → wajah tiap 5 deteksi (pesan
+  worker `faceEvery`). Laju idle 5 fps tanpa tangan (#45) tidak dihitung. Langkah tidak dibatalkan dalam satu sesi,
+  supaya HP yang kepayahan tidak bolak-balik naik-turun; membuka ulang halaman mengembalikan ke normal.
+- **FPS menit 1 vs menit 5** (`MinuteFps` di `src/lib/fps.ts`): rata-rata FPS hanya saat laju aktif (ada tangan),
+  dihitung sejak detektor siap. Turun jauh di menit 5 = throttling termal.
+- **Latensi isyarat → suara:** dari chip terakhir kalimat ditambahkan sampai suara benar-benar mulai (`onStart` baru
+  di `speak`: `utterance.onstart` atau `audio.play()` selesai). Termasuk jeda akhir kalimat (kata 1 dtk, abjad 2,5 dtk),
+  penerjemahan, dan TTS. Itulah waktu yang dirasakan pengguna. Tampil di Mode debug: terakhir, rata-rata, jumlah.
+- **Risiko:** pada wajah tiap 5 deteksi dan FPS < 12, kalibrasi wajah 2 dtk bisa mendapat < 5 sampel
+  (`MIN_CALIBRATION_SAMPLES`) → "Wajah tidak terlihat". Perbaiki jika terjadi di HP.
+
+### #50 — 2026-11-30 — Model Mode B default diganti ke `gemini-flash-lite-latest` (timeout di HP)
+**Gejala (uji iPhone 13, build produksi lewat tunnel):** Mode B dipilih tetapi kalimat terasa seperti Mode A; latensi
+isyarat → suara rata-rata 8,2 dtk. Log server: `Gemini request failed The operation was aborted due to timeout`.
+**Akar masalah:** `gemini-3.1-flash-lite` (tier gratis) lambat dan tidak stabil: 8 request langsung → median 2,4–2,9 dtk,
+maks 5,4 dtk, request macet > 15 dtk, dan 503 "high demand". Request yang lewat `LLM_TIMEOUT_MS` 4 dtk jatuh ke Mode A,
+jadi pengguna menunggu 4 dtk lalu tetap mendapat Mode A. Thinking bukan penyebab (`thoughtsTokenCount` 0).
+- **Perbaikan:** `DEFAULT_MODEL` di `api/translate.ts` = `gemini-flash-lite-latest`: median 0,7 dtk, maks 1,4 dtk
+  (langsung); lewat tunnel 8/8 sukses 1,0–1,9 dtk. Kualitas pada 8 contoh setara. `LLM_MODEL` di `.env` tetap bisa menimpa.
+- **Risiko:** `-latest` adalah alias; Google bisa memindahkannya ke model lain. Angka BLEU/chrF Mode B di PROGRESS
+  diukur dengan `gemini-3.1-flash-lite` → jalankan ulang `npm run eval` sebelum laporan.
+- **Ditolak:** menaikkan `LLM_TIMEOUT_MS` (menambah latensi, target PRD ≤ 2 dtk); `gemini-2.5-flash-lite` (404, tidak
+  tersedia untuk pengguna baru).
+
+### #51 — 2026-11-30 — Kata dikunci saat tangan berhenti (mode `pause`) + frame deteksi diperkecil
+**Keluhan pemilik (uji iPhone 13):** keputusan kata terlalu cepat dan sering salah; sistem harus memahami gerakan utuh,
+dan peraga memang berhenti sejenak di antara kata. Titik tangan juga terasa tertinggal.
+- **Mode `pause`** (`WordSegmenter` `commitOn: 'pause'`, dipakai aplikasi; `'stable'` lama tetap ada untuk tes/kembali):
+  setiap prediksi ≥ ambang menjadi **suara**. Kata diputuskan saat tangan **diam ≥ 350 ms** (`holdMs`), hilang dari
+  kamera, atau terbaca `_IDLE`. Pemenang butuh ≥ 3 suara (`minVotes`) dan ≥ 60% (`minShare`); suara terbelah → tidak
+  ada chip (lebih baik diam daripada salah). Suara baru dihitung setelah 12 frame window (±0,8 dtk) gerakan baru
+  (`minMoveFrames`), agar ujung isyarat sebelumnya yang masih ada di window 2 dtk tidak ikut. Kata yang sama dua kali
+  boleh asal dipisah jeda. `minGlossGapMs`/`stableCount` tidak dipakai di mode ini.
+- **Gerak** (`src/lib/motion.ts`, `HandMotion`): rata-rata perpindahan 21 titik landmark mentah per detik (satuan tinggi
+  gambar, x dikali rasio aspek), tangan tercepat. Fitur model dinormalisasi per tangan, jadi tidak bisa dipakai.
+  `STILL_SPEED` 0,25 masih tebakan → Mode debug menampilkan `gerak X · diam/bergerak` untuk kalibrasi di HP.
+- **Frame deteksi** (`CameraView`): sisi terpanjang 384 px (`createImageBitmap` `resizeWidth/Height`, `resizeQuality: 'low'`)
+  sebelum dikirim ke worker; jika browser menolak opsi resize → kirim ukuran penuh. Koordinat landmark tetap 0–1. HUD
+  menulis `480×640 → 384`. Ini mengganti "Ditunda" di #45.
+- **Konsekuensi:** chip muncul setelah jeda (±0,35 dtk setelah tangan berhenti), bukan di tengah gerakan; isyarat
+  pendek (< 0,8 dtk gerakan) tidak akan terkunci. **Belum diuji di HP:** nilai `STILL_SPEED`, akurasi tangan jauh pada 384 px.
+- **Tidak diubah:** penghalusan One Euro (`minCutoff` 1,0); ubah hanya jika titik tangan masih tertinggal setelah ini.
+
+### #52 — 2026-12-01 — Suara AI jadi bawaan (mengganti bawaan #44) + petunjuk mode jeda
+**Diputuskan pemilik** (demo harus ekspresif dan bisa laki-laki; iPhone hanya punya suara Indonesia perempuan).
+- `speechProvider` bawaan `ai`. Pengaturan tersimpan versi 1 dipindah ke `ai` **satu kali** (`persist` versi 2);
+  pilihan "Suara HP" sesudahnya dihormati.
+- **Kuota:** jika penyedia membalas 429, `/api/tts` meneruskan 429 (bukan 502) dan klien memakai suara HP selama
+  60 dtk sebelum mencoba AI lagi, agar kalimat berikutnya tidak menunggu request yang pasti gagal.
+- **Konsekuensi:** latensi isyarat → suara ±5 dtk lebih lama (target PRD ≤ 2 dtk hanya tercapai dengan suara HP);
+  kuota gratis Gemini TTS 10 kalimat/hari. Diuji 2026-12-01: satu request asli → 200, WAV, suara laki-laki, 4,7 dtk.
+- **Petunjuk keyakinan** mode Kata: "MAKAN 92% — berhenti sejenak" / "58% — peragakan lebih jelas"; petunjuk hilang
+  saat chip terkunci. Mode Abjad tetap "58% — tahan lebih stabil" (PRD F7).
+
+### #53 — 2026-12-01 — Perbaikan hasil review kode
+- **Mode jeda** (melengkapi #51): satu frame tangan hilang atau tebakan `_IDLE` ragu bukan jeda; tangan diam
+  memutuskan hanya setelah ≥ 3 suara (keyakinan yang baru muncul saat jeda tidak terbuang); gerakan awal isyarat saat
+  model masih menebak `_IDLE` tetap dihitung.
+- Balasan Mode B yang datang setelah **Hapus** atau setelah pindah halaman dibuang.
+- Percakapan: selama mikrofon mendengarkan, kalimat ditampilkan tetapi **tidak diucapkan**; menekan mikrofon juga
+  mematikan status "berbicara".
+- Kalibrasi wajah menunggu sampai 6 dtk jika 2 dtk memberi < 5 sampel (tanpa tangan, deteksi hanya 5 fps).
+- Mode hemat: jeda sampel > 1 dtk (tab tersembunyi) tidak dihitung sebagai FPS rendah.
+- Latensi debug dihitung dari gerakan terakhir (Kata) atau huruf terakhir (Abjad), bukan dari waktu chip muncul.
+- Ejaan setengah jadi dihapus saat segmenter dibuat ulang (pindah halaman/mode).
+
+### #54 — 2026-12-01 — Folder dirapikan
+`docs/superpowers/` → `docs/rencana/`; `docs/PROMPTS.md` → `docs/arsip/prompt-per-fase.md`; `docs/CONTEXT.md` →
+`docs/arsip/konteks-perencanaan.md`. File sisa di root (halaman uji wajah, zip kit dan model, `graphify-out/`) dipindah
+ke folder `Isyaratku-arsip` di luar repo, tidak dihapus. `.vscode/`, `graphify-out/`, `skills-lock.json` masuk
+`.gitignore`. Nama file kode dan `PRD.md` tidak diubah. Deploy tetap ditunda (#18).
+
+### #55 — 2026-12-16 — Halaman Belajar (F9): avatar yang memutar ulang landmark dataset
+**Disetujui pemilik.** Ide awal: video buatan AI (Wan 2.2). Wan-Animate menggambar ulang gerakan sehingga jari bisa
+salah, butuh GPU ≥ 24 GB, dan 31 dari 63 kata tidak punya video. Avatar dibuat dulu; Wan diuji terpisah pada 3 kata.
+- **Data:** `public/learn/signs.json` (63 kata, 700 KB, ±250 KB gzip), dibuat `training/make_learn_avatar.py`. 40 kata dari
+  Mendeley, 23 kata dari video WL-BISINDO (HandLandmarker + PoseLandmarker full). Satuan = lebar bahu, 15 fps.
+- **Satu rekaman per kata = medoid** (paling mirip rekaman lain, dengan penalti tangan tak terdeteksi), bukan rata-rata:
+  rata-rata menghasilkan bentuk jari yang tidak pernah diperagakan.
+- **Mendeley tampaknya berisi 3 peraga berurutan** (sampel 1–20, 21–40, 41–60; pola tangan terdeteksi berbeda jelas). Dipakai
+  41–60 karena paling lengkap. Ini dugaan dari data, bukan dari README. Bisa dipakai untuk split *signer-independent*
+  saat latih ulang; akurasi uji 92,7% sekarang memuat peraga Mendeley yang sama dengan data latih.
+- **Gambar:** `src/lib/avatar.ts` (kanvas, interpolasi antar-frame), tanpa dependency baru. Wajah selalu netral.
+- **Cache:** `/learn/*` memakai aturan NetworkFirst yang sama dengan `/models/*`.
+- **Lisensi:** sumber + lisensi tampil di bawah avatar; 23 kata WL-BISINDO non-komersial (CC BY-NC 4.0).
+- **Batas:** bentuk tangan saat tidak terdeteksi diisi dari frame terdekat (terbanyak: TIDUR 40%, RAMAH 37%, SENANG dan
+  TINGGI 32%). Kecepatan kata Mendeley perkiraan, karena dataset menyamakan semua isyarat menjadi 30 frame. Perlu
+  ditinjau pengguna BISINDO.
+- **Belum dibuat dari F9:** abjad, deskripsi teks cara memperagakan, mode latihan.
+
+### #56 — 2026-12-17 — `api/` siap dijalankan Vercel
+**Disetujui pemilik** (menggantikan penundaan #18). **Alasan:** URL tetap untuk
+uji HP. DNS Cloudflare quick tunnel baru terbit setelah lebih dari 2 menit pada 2026-12-17, dan URL-nya berganti tiap kali.
+- **Bug terbukti:** kedua fungsi gagal dimuat di Node ESM (`ERR_MODULE_NOT_FOUND`, `ERR_IMPORT_ATTRIBUTE_MISSING`). Impor relatif
+  di `api/` dan `src/lib/translator/llm.ts` kini berekstensi `.js`, impor JSON memakai `with { type: 'json' }`.
+- **Pengaman:** `tsconfig.api.json` (`nodenext`) ikut `tsc -b`, jadi impor yang salah menggagalkan `npm run build`.
+- **`.vercelignore`:** `api/*.test.ts` dikecualikan, karena Vercel menjadikannya endpoint publik.
+- **Diverifikasi:** `vercel build` lokal pada salinan repo; kedua fungsi termuat dan menjawab 503 tanpa key. Lalu di deploy
+  https://isyaratku-ecru.vercel.app: halaman, model, `/api/translate`, dan `/api/tts` jalan. Belum diuji di HP.
+- **Cara deploy:** `npx vercel deploy --prod` dari laptop. Repo GitHub belum dihubungkan, jadi push tidak men-deploy otomatis.
+- **Belum dikerjakan:** header CSP + Permissions-Policy di `vercel.json`, yang ditunda sampai deploy.
+
+### #57 — 2026-12-18 — Mode B: `gemini-3.1-flash-lite` + panggilan cadangan (mengganti model #50)
+**Disetujui pemilik.** **Akar masalah:** risiko alias di #50 terjadi. `gemini-flash-lite-latest` kini menunjuk
+`gemini-3.5-flash-lite`, yang pada 2026-12-17 hanya menjawab < 4 dtk pada 5 dari 16 panggilan (3.1: 15 dari 22).
+- **Model dipatok** (bukan alias). `LLM_MODEL` tetap bisa menimpa.
+- **Cadangan:** jika Gemini belum menjawab dalam 1,5 dtk atau gagal, `gpt-oss-120b` (open-weight, Groq) ikut dipanggil; kalimat
+  valid pertama dipakai, panggilan lain dibatalkan. Tanpa `GROQ_API_KEY`, cadangannya Gemini sekali lagi. `LLM_TIMEOUT_MS`
+  (4 dtk) berlaku untuk keseluruhan, jadi klien (5 dtk) tetap sempat jatuh ke Mode A.
+- **Data ke Groq** sama dengan Gemini: gloss, label emosi, penanda tanya. Tanpa dependency baru.
+- **Terukur 2026-12-18 dini hari, tanpa Groq:** 20/20 berhasil, 0,5–2,6 dtk; model lama di alat uji yang sama 2/10. Beban Gemini
+  berubah menurut jam, jadi ukur ulang di jam demo.
+- **Groq diuji 2026-12-18** pada 24 pasangan (11 sulit + 13 mudah): semua berhasil, 0,4–1,8 dtk; kuota 100 permintaan/hari.
+  BLEU sulit: `120b` 63,32, `20b` 57,89, Gemini 69,00 → dipilih `120b`, Gemini tetap utama.
+- **Aturan `TULI`:** kedua model Groq tidak mengenal gloss `TULI` ("Saya menulis", "Dia marah"). Aturan "tulis Tuli" ditambahkan ke
+  prompt **hanya jika gloss memuat `TULI`**: dipasang di semua prompt, Gemini memburuk di kalimat lain (p057, p060, p063 pada
+  5 dari 5 ulangan). Sesudahnya Gemini 5/5 "Tuli", Groq 5/5 benar makna tetapi 2 kali huruf kecil.
+- **Skor** (72 pasangan, Gemini): semua 85,33 / 92,93 · mudah 89,60 / 95,38 · sulit 69,00 / 83,17 (BLEU / chrF).
+  `npm run eval` hanya menilai Gemini; Groq dinilai lengkap di Tahap 3.
+
+### #58 — 2026-12-18 — "Suara lokal": Supertonic 3 di HP lewat WebGPU (pilihan ketiga, bawaan tetap suara AI)
+**Disetujui pemilik**, termasuk dependency baru `onnxruntime-web` 1.31.1 (MIT; TF.js tidak bisa memuat ONNX). Rancangan dan
+hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
+- **Model:** `huwaiza/supertonic-3-fp16-onnx`, revisi dipatok `e79b16d2`, 8 berkas = 202 MB (hanya suara F1 dan M1). Lisensi
+  bobot OpenRAIL-M, dicantumkan di Pengaturan. `helper.js` contoh web Supertonic (MIT) disalin ke `src/lib/supertonic/`.
+- **Unduhan** hanya saat pengguna menekan "Unduh", langsung dari Hugging Face ke Cache Storage (`isyaratku-voice-e79b16d2`),
+  dialirkan tanpa ditahan di memori. Tiap berkas dicek ukurannya; berkas terpotong dibuang dan "Coba lagi" melanjutkan.
+  Tidak lewat Vercel (batas 100 MB). Tidak ada data pengguna yang keluar dari HP.
+- **Jalan di Web Worker** (`src/workers/tts.worker.ts`), hanya WebGPU, 1 thread WASM (tanpa header COOP/COEP). Tanpa WebGPU
+  pilihan ini disembunyikan. Model dimuat saat dipilih di Pengaturan atau saat "Mulai"; selama memuat, kalimat memakai suara HP.
+- **Emosi:** `speed = 1,05 × (1 + ratePct/100)` dari `prosody.json`; Supertonic tidak punya pengatur nada, jadi `pitchPct`
+  diabaikan. **Batas waktu 6 dtk** (rancangan menyebut 4 dtk): terukur 0,8 dtk di laptop, tetapi HP belum diukur; batas ini
+  hanya menangkap HP yang macet, lalu jatuh ke suara HP.
+- **Offline:** wasm ONNX Runtime (29 MB, nama berhash) disimpan service worker di cache `isyaratku-ort` (CacheFirst), tidak
+  di-precache, jadi pengguna lain tidak ikut mengunduhnya.
+- **Diverifikasi 2026-12-18, Chrome laptop (RTX 2050):** build produksi: unduh + muat 40 dtk; dibuka ulang offline siap dalam
+  9 dtk. Per kalimat median 0,8 dtk (maks 1,5), `speak()` sampai suara terdengar 1,3 dtk. **Belum diuji di HP.**
+- **Kejelasan (Whisper, 10 kalimat, hasil browser):** F1 CER 2,3%, 7/10 sempurna. Salah: "Nama saya" → "Namasai", dan **"Saya Tuli."
+  → "Saya tulis."**: kata terpenting aplikasi ini, perlu didengar sendiri di HP. M1 belum dinilai (transkripsi Groq gagal setelah
+  klip ke-2; audionya ada, durasi sama dengan F1).
+
+### #59 — 2026-12-19 — Folder dirapikan lagi; ejaan khusus untuk "Tuli" tidak dipakai
+**Diminta pemilik** (merapikan dan menghapus file yang tidak berguna).
+- **Dihapus dari repo** (masih bisa dibuka lewat `git show 6e0808d:<path>`): empat rencana yang sudah selesai dikerjakan,
+  yaitu `docs/rencana/2026-11-22-fase-3.md`, `2026-11-22-fase-3-rancangan.md`, `2026-11-26-evaluasi-mode-a.md`, dan
+  `2026-11-29-f8-percakapan.md`. Keputusannya sudah ada di dokumen ini.
+- **Dihapus dari laptop** (tidak pernah masuk git): `.superpowers/`, `.claude/` (isinya satu symlink rusak),
+  `skills-lock.json`, `eval/__pycache__/`.
+- **`README.md` ditulis ulang**: sebelumnya masih petunjuk "starter kit", kini menjelaskan aplikasi, perintah, dan folder.
+- **Kode tidak dipindah.** Pemindaian `knip` tidak menemukan file atau dependency yang tidak terpakai (`helper.d.ts` hanya
+  tipe untuk `helper.js`, memang diperlukan). Tunnel Cloudflare tetap ada untuk menguji versi yang belum di-deploy.
+- **"Tuli" di suara lokal:** mengirim ejaan `tu-li` ke Supertonic diuji dan **ditolak**. Suara F1, "Saya Tuli." ejaan biasa
+  terdengar benar oleh Whisper 7 dari 8 kali; `tu-li` juga masih menjadi "tulis" pada "Kamu Tuli?" (2 dari 2, sama dengan
+  ejaan biasa) dan pada suara M1 (2 dari 3). Hasil berubah tiap kali karena Supertonic memakai derau acak. Whisper juga bisa
+  condong ke kata yang lebih umum, jadi penilaian akhir memakai telinga manusia (`docs/panduan/uji-hp.md` bagian 5).
+- **Suara laki-laki tetap M1** (dipilih pemilik 2026-12-19 setelah mendengar M1–M5 dengan teks yang sama). Whisper menangkap
+  semua kata dengan benar di kelima suara, termasuk setiap "Tuli" (satu teks, satu kali per suara).
+
+### #60 — 2026-12-19 — Suara lokal jadi bawaan dan terpasang sendiri; suara AI dihapus
+**Diminta pemilik.** Mengganti #41–#43 dan #52 (suara AI), serta bagian "pilihan ketiga" dan "unduh saat ditekan" di #58.
+- **Suara AI (Gemini TTS / Azure) dihapus:** `api/tts.ts`, jalur klien di `speech.ts`, variabel `TTS_*`/`AZURE_*`. Alasan:
+  ±5 dtk per kalimat dan hanya 10 kalimat/hari. Tidak ada lagi kalimat yang dikirim ke server untuk disuarakan.
+- **Bawaan `speechProvider: 'lokal'`.** Pengaturan versi 3 memindahkan semua pengguna lama sekali ke suara lokal. Pilihan
+  kedua: Suara HP (Web Speech), yang juga dipakai sampai model siap, saat gagal, dan di browser tanpa WebGPU.
+- **Unduhan otomatis (202 MB, sekali)** mulai setelah frame kamera pertama, supaya model tangan selesai lebih dulu, atau saat
+  Pengaturan dibuka. Memilih Suara HP menghentikannya; berkas yang sudah selesai disimpan dan unduhan bisa dilanjutkan.
+  "Hapus unduhan" ikut memindahkan ke Suara HP, kalau tidak model akan terunduh lagi.
+- **Pengaman crash:** HP yang kekurangan memori menutup halaman saat model dimuat. Karena pemuatan kini otomatis, aplikasi
+  bisa crash di setiap kunjungan. `localStorage` menghitung pemuatan yang tidak pernah selesai; setelah 2 kali, aplikasi
+  memakai suara HP sampai pengguna menekan "Coba lagi".
+- **Batasan:** iPhone tidak memberi tahu web apakah sedang memakai data seluler, jadi unduhan juga berjalan di data seluler.
+  **Belum diuji di HP.**
+- **Perbaikan keamanan:** `.vercelignore` menggantikan `.gitignore` saat upload, sehingga `.env` ikut terunggah ke sumber
+  deploy lama (tidak bisa dibuka publik, terlihat oleh anggota tim Vercel). Kini `.env` dikecualikan.
+
+### #61 — 2026-12-19 — Suara lokal dimatikan di HP: iPhone 13 memuat ulang terus
+**Laporan pemilik** (iPhone 13, versi #60): halaman memuat ulang berulang kali dan muncul "Model deteksi tangan gagal dimuat".
+- **Penyebab:** memori. Terukur di Chrome laptop, kamera + model tangan + wajah: puncak 650 MB; ditambah suara lokal: 1.402 MB.
+  Laporan WebKit menyebut batas sekitar 1,5 GB per halaman di iPhone. Kesimpulan dari pengukuran laptop dan waktu
+  munculnya masalah; memori di iPhone sendiri tidak diukur.
+- **Pengaman #60 tidak cukup:** hitungannya dihapus saat model "Siap", jadi crash sesudah itu tidak pernah terhitung.
+- **Perbaikan:** di HP dan tablet suara lokal tidak dimuat; sisa unduhan 202 MB dihapus; suara HP dipakai. Laptop tidak berubah.
+
+### #62 — 2026-12-19 — Di HP, suara Supertonic dibuat di server kita (tanpa unduhan)
+**Disetujui pemilik**, termasuk dependency baru dan pengiriman teks kalimat. Melengkapi #61: HP tidak kuat memuat model.
+- **`api/speak.ts`** (fungsi Vercel): `POST {text, voice, speed}` → WAV, `GET` = memanaskan model. Model dan suara sama dengan
+  laptop (F1/M1, 8 langkah), diunduh server dari Hugging Face saat start dingin, ukuran tiap berkas dicek.
+- **Dependency baru `onnxruntime-node` 1.31.1** (MIT): menjalankan model di CPU server. Hanya biner linux/x64 yang ikut ke fungsi
+  (`vercel.json`); `ONNXRUNTIME_NODE_INSTALL=skip` mencegah unduhan CUDA.
+- **Region pindah ke Singapura (`sin1`)**, berlaku juga untuk Mode B. Terukur dari laptop pemilik, termasuk jaringan:
+  Amerika 2,3 dtk, Singapura **1,4–1,6 dtk** per kalimat pendek; 2,5 dtk untuk 8 kata; start dingin 5,5 dtk.
+- **Start dingin disembunyikan:** server dipanaskan saat kamera siap dan saat "Mulai"; sampai siap, suara HP yang bicara. Setelah
+  4 menit tanpa kalimat server dianggap dingin lagi. Offline, gagal, atau lebih dari 6 dtk: suara HP.
+- **Privasi:** teks kalimat kini dikirim ke server kita. Tidak dicatat, tidak disimpan, tidak diteruskan ke layanan lain; tertulis di
+  Pengaturan. Video, gambar, dan landmark tetap tidak pernah dikirim. Pilihan "Suara HP" mematikannya.
+- **Batasan:** 30 kalimat/menit per IP; kuota gratis Vercel belum diukur untuk pemakaian panjang. **Belum diuji di iPhone.**
+
+### #63 — 2026-12-19 — Tampilan gaya iOS dan sosok "Boneka lembut"
+**Diminta pemilik**, yang memilih mockup 1 dari 3.
+- **Tema terang iOS:** token warna di `src/index.css` (`@theme`), kartu putih, satu warna biru, tab bar kaca melayang, daftar
+  berkelompok di Pengaturan. Tidak ada mode gelap. Tanpa dependency baru.
+- **Kaca buram tidak dipakai di atas kamera:** memburamkan video setiap frame berat untuk HP.
+- **Gerak seperlunya:** tombol mengecil saat ditekan, konten baru (chip, gelembung, kalimat, detail tahap) masuk 240 ms. Pindah tab
+  tidak dianimasikan karena sering dilakukan. "Kurangi gerakan" di HP dihormati.
+- **Avatar:** gerakan tetap dari rekaman dataset, dihaluskan dengan Catmull-Rom (15 → 60 fps), dan menyambung saat mengulang atau
+  ganti kata. Ekspresi Netral/Senang/Bertanya dipilih pengguna, **bukan** bagian dari rekaman.
+
+### #64 — 2026-12-19 — Perbaikan hasil perburuan bug
+**Disetujui pemilik.** Panduan Claude-BugHunter (dibaca, tidak dipasang) dan audit `/impeccable`.
+- **Suara M1 berganti ke suara HP:** kalimat baru membatalkan kalimat lama, dan pembatalan itu dihitung sebagai server gagal. Kini
+  hanya kegagalan atau timeout yang menandai server dingin.
+- **Batas tunggu suara server 6 → 10 dtk** (laptop tetap 6 dtk). Terukur 4,4 dtk untuk 12 kata dan 6,4 dtk untuk 20 kata.
+- **Situs lain ditolak (403):** `/api/translate` dan `/api/speak` memeriksa `Sec-Fetch-Site` dan mewajibkan JSON, supaya halaman
+  lain tidak memakai kuota kita. Skrip di luar browser tetap bisa memanggil; itu dibatasi oleh batas laju.
+- **Header:** `frame-ancestors 'none'` dan `nosniff` untuk semua halaman (`vercel.json`).
+- **UI:** konfirmasi sebelum "Hapus riwayat", pilihan Abjad/Kata dan Ekspresi memakai radio asli (tombol panah), teks 10 px jadi 12 px.
+- **Belajar:** 63 kata dikelompokkan per kategori `lexicon.json` (6 bagian, judul menempel saat digulir), bukan satu daftar abjad.
+- **Chip dan petunjuk:** menghapus chip tidak mengulang animasi chip lain; petunjuk kosong mengikuti mode Abjad/Kata.
+- **Tidak diperbaiki:** batas 30/menit dihitung per server, jadi bisa terlampaui (71 dari 120 lolos). Batas ketat butuh
+  penyimpanan bersama. Sisa 4 peringatan sedang `npm audit` ada di alat build; perbaikannya menurunkan `vite-plugin-pwa`.
