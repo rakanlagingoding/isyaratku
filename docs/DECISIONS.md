@@ -629,3 +629,17 @@ hasil uji kandidat: `docs/rencana/2026-12-18-suara-lokal.md`.
   tidak dianimasikan karena sering dilakukan. "Kurangi gerakan" di HP dihormati.
 - **Avatar:** gerakan tetap dari rekaman dataset, dihaluskan dengan Catmull-Rom (15 → 60 fps), dan menyambung saat mengulang atau
   ganti kata. Ekspresi Netral/Senang/Bertanya dipilih pengguna, **bukan** bagian dari rekaman.
+
+### #64 — 2026-12-19 — Perbaikan hasil perburuan bug
+**Disetujui pemilik.** Panduan Claude-BugHunter (dibaca, tidak dipasang) dan audit `/impeccable`.
+- **Suara M1 berganti ke suara HP:** kalimat baru membatalkan kalimat lama, dan pembatalan itu dihitung sebagai server gagal. Kini
+  hanya kegagalan atau timeout yang menandai server dingin.
+- **Batas tunggu suara server 6 → 10 dtk** (laptop tetap 6 dtk). Terukur 4,4 dtk untuk 12 kata dan 6,4 dtk untuk 20 kata.
+- **Situs lain ditolak (403):** `/api/translate` dan `/api/speak` memeriksa `Sec-Fetch-Site` dan mewajibkan JSON, supaya halaman
+  lain tidak memakai kuota kita. Skrip di luar browser tetap bisa memanggil; itu dibatasi oleh batas laju.
+- **Header:** `frame-ancestors 'none'` dan `nosniff` untuk semua halaman (`vercel.json`).
+- **UI:** konfirmasi sebelum "Hapus riwayat", pilihan Abjad/Kata dan Ekspresi memakai radio asli (tombol panah), teks 10 px jadi 12 px.
+- **Belajar:** 63 kata dikelompokkan per kategori `lexicon.json` (6 bagian, judul menempel saat digulir), bukan satu daftar abjad.
+- **Chip dan petunjuk:** menghapus chip tidak mengulang animasi chip lain; petunjuk kosong mengikuti mode Abjad/Kata.
+- **Tidak diperbaiki:** batas 30/menit dihitung per server, jadi bisa terlampaui (71 dari 120 lolos). Batas ketat butuh
+  penyimpanan bersama. Sisa 4 peringatan sedang `npm audit` ada di alat build; perbaikannya menurunkan `vite-plugin-pwa`.

@@ -11,6 +11,13 @@ describe('GlossChips', () => {
     expect(onRemove).toHaveBeenCalledWith(1);
   });
 
+  it('keeps the other chips in place when one is removed', () => {
+    const { rerender } = render(<GlossChips glosses={['SAYA', 'MAKAN']} onRemove={() => {}} />);
+    const makan = screen.getByRole('button', { name: /makan/i });
+    rerender(<GlossChips glosses={['MAKAN']} onRemove={() => {}} />);
+    expect(screen.getByRole('button', { name: /makan/i })).toBe(makan);
+  });
+
   it('renders nothing without glosses', () => {
     const { container } = render(<GlossChips glosses={[]} onRemove={() => {}} />);
     expect(container).toBeEmptyDOMElement();

@@ -35,4 +35,22 @@ describe('serverVoice', () => {
     await expect(voice.synthServer('Halo.', 'perempuan', 1, signal, bad)).rejects.toThrow('502');
     expect(voice.isServerVoiceReady()).toBe(false);
   });
+
+  // A new sentence aborts the previous one; it used to mark the server cold (phone voice spoke).
+  it.each([
+    ['stays warm when a newer sentence replaces this one', undefined, true],
+    ['goes cold on a timeout', new DOMException('', 'TimeoutError'), false],
+  ])('%s', async (_, reason, ready) => {
+    await voice.synthServer('Satu.', 'perempuan', 1, signal, async () => new Response('wav'));
+    const controller = new AbortController();
+    const hang: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) =>
+        init!.signal!.addEventListener('abort', () => reject(new Error('aborted'))),
+      );
+    const pending = voice.synthServer('Dua.', 'perempuan', 1, controller.signal, hang);
+    expect(voice.isServerVoiceReady()).toBe(true); // while it is being made, too
+    controller.abort(reason);
+    await expect(pending).rejects.toThrow('aborted');
+    expect(voice.isServerVoiceReady()).toBe(ready);
+  });
 });

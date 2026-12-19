@@ -44,7 +44,7 @@ export default function StageBar({ current, renderDetail, inactive = [] }: Props
                 </span>
                 {label}
                 {inactive.includes(id) && (
-                  <span className="text-[0.625rem] leading-none font-semibold text-warn">Mati</span>
+                  <span className="text-xs leading-none font-semibold text-warn">Mati</span>
                 )}
               </button>
             </li>

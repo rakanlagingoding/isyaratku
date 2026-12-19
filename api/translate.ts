@@ -12,7 +12,7 @@ import {
   validateTranslateInput,
   type TranslateInput,
 } from '../src/lib/translator/llm.js';
-import { clientIp, createRateLimiter } from './_rateLimit.js';
+import { clientIp, createRateLimiter, isCrossSite } from './_rateLimit.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -44,6 +44,7 @@ export function createTranslateHandler({ env, fetchImpl = fetch, now = Date.now 
 
   return async function handle(request: Request): Promise<Response> {
     if (request.method !== 'POST') return json({ error: 'Gunakan POST' }, 405);
+    if (isCrossSite(request)) return json({ error: 'Hanya untuk aplikasi IsyaratKu' }, 403);
     if (limited(clientIp(request)))
       return json({ error: 'Terlalu banyak permintaan, coba lagi sebentar' }, 429);
 

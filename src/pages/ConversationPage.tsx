@@ -79,7 +79,7 @@ export default function ConversationPage() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-        <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} />
+        <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} mode={mode} />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ChatHistory messages={messages} />
         </div>
@@ -111,7 +111,8 @@ export default function ConversationPage() {
           />
           <button
             type="button"
-            onClick={clearHistory}
+            // Sits next to the hold-to-talk button, so a slip must not erase the conversation.
+            onClick={() => window.confirm('Hapus semua riwayat percakapan?') && clearHistory()}
             disabled={messages.length === 0}
             className="btn text-danger"
           >

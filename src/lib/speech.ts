@@ -1,13 +1,13 @@
 // Text-to-speech (PRD F6). Pure TypeScript, no React.
 // Two sources, chosen in Settings (DECISIONS #58, #60):
 // - 'lokal' (default): Supertonic 3, on a laptop made in the browser (src/lib/localVoice.ts, offline once
-//   downloaded), on a phone made by our server (src/lib/serverVoice.ts, DECISIONS #62). Falls back to Web Speech while the model loads, on failure, or after LOCAL_VOICE_TIMEOUT_MS.
+//   downloaded), on a phone made by our server (src/lib/serverVoice.ts, DECISIONS #62). Falls back to Web Speech while the model loads, on failure, or after a timeout.
 // - 'webspeech': the phone's own voices, instant and offline; the best Indonesian voice is picked by
 //   name (e.g. Edge's free "Microsoft Gadis Online (Natural)").
 
 import prosody from '../data/prosody.json';
 import { isLocalVoiceReady, prepareLocalVoice, synthLocal, usesServerVoice } from './localVoice';
-import { isServerVoiceReady, synthServer } from './serverVoice';
+import { SERVER_VOICE_TIMEOUT_MS, isServerVoiceReady, synthServer } from './serverVoice';
 import type { Emotion, VoiceGender } from '../types';
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'lang' | 'name'> & { localService?: boolean };
@@ -160,7 +160,7 @@ async function speakAudio(
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
-    controller.abort();
+    controller.abort(new DOMException('Voice took too long', 'TimeoutError'));
   }, timeoutMs);
   try {
     const url = objectUrl.create(await getAudio(controller.signal));
@@ -210,7 +210,8 @@ export function speak(
     if (local.ready()) {
       const speed = localSpeed(emotion);
       const voice = opts.voice ?? 'perempuan';
-      void speakAudio(text, emotion, opts, env, LOCAL_VOICE_TIMEOUT_MS, (signal) =>
+      const timeoutMs = usesServerVoice() ? SERVER_VOICE_TIMEOUT_MS : LOCAL_VOICE_TIMEOUT_MS;
+      void speakAudio(text, emotion, opts, env, timeoutMs, (signal) =>
         local.synth(text, voice, speed, signal),
       );
       return true;

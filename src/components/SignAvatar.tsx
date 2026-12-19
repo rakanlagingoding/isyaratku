@@ -126,16 +126,16 @@ export default function SignAvatar({ clip, fps, scale, label }: Props) {
       </div>
       <div role="radiogroup" aria-label="Ekspresi" className="segmented grid-cols-3">
         {MOODS.map(([id, text]) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={mood === id}
-            onClick={() => setMood(id)}
-            className="segment"
-          >
+          <label key={id} className="segment">
+            <input
+              type="radio"
+              name="mood"
+              className="sr-only"
+              checked={mood === id}
+              onChange={() => setMood(id)}
+            />
             {text}
-          </button>
+          </label>
         ))}
       </div>
     </div>

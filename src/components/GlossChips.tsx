@@ -9,8 +9,10 @@ export default function GlossChips({ glosses, onRemove }: Props) {
     <ul className="flex flex-wrap justify-center gap-2" aria-label="Isyarat terdeteksi">
       {glosses.map((gloss, i) => {
         const word = fingerspellToWord(gloss);
+        // Not the index: removing a chip would remount the ones after it and replay their entrance.
+        const nth = glosses.slice(0, i).filter((g) => g === gloss).length;
         return (
-          <li key={`${gloss}-${i}`} className="appear">
+          <li key={`${gloss}-${nth}`} className="appear">
             <button
               type="button"
               onClick={() => onRemove(i)}

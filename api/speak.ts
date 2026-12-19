@@ -6,7 +6,7 @@ import prosody from '../src/data/prosody.json' with { type: 'json' };
 import { MAX_SENTENCE_CHARS } from '../src/lib/translator/llm.js';
 import { MODEL_BASE, MODEL_FILES, TOTAL_STEP } from '../src/lib/voiceModel.js';
 import type { VoiceGender } from '../src/types.js';
-import { clientIp, createRateLimiter } from './_rateLimit.js';
+import { clientIp, createRateLimiter, isCrossSite } from './_rateLimit.js';
 
 type Synth = (text: string, voice: VoiceGender, speed: number) => Promise<ArrayBuffer>;
 
@@ -42,6 +42,7 @@ export function createSpeakHandler(load: () => Promise<Synth>, now: () => number
 
   return async function handle(request: Request): Promise<Response> {
     if (request.method !== 'POST' && request.method !== 'GET') return reply(405, 'Gunakan POST');
+    if (isCrossSite(request)) return reply(403, 'Hanya untuk aplikasi IsyaratKu');
     if (limited(clientIp(request)))
       return reply(429, 'Terlalu banyak permintaan, coba lagi sebentar');
     try {

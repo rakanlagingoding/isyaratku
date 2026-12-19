@@ -4,11 +4,26 @@ import type { LearnData, SignClip } from '../lib/avatar';
 import vocab from '../data/vocab.json';
 import lexicon from '../data/lexicon.json';
 
-const entries = lexicon.entries as Record<string, { word: string }>;
+const entries = lexicon.entries as Record<string, { word: string; cat: string }>;
 const WORDS = vocab.signs
   .filter((gloss) => gloss !== '_IDLE')
-  .map((gloss) => ({ gloss, word: entries[gloss]!.word }))
+  .map((gloss) => ({ gloss, ...entries[gloss]! }))
   .sort((a, b) => a.word.localeCompare(b.word, 'id'));
+
+// Section title -> lexicon.json categories. Small categories share a section.
+const SECTIONS = (
+  [
+    ['Sapaan', ['greeting']],
+    ['Kata ganti orang', ['pronoun']],
+    ['Kata tanya', ['question']],
+    ['Kata kerja', ['verb']],
+    ['Sifat, identitas, dan warna', ['adj']],
+    ['Benda, tempat, dan waktu', ['noun', 'place', 'time', 'adv']],
+  ] as const
+).map(([title, cats]) => ({
+  title,
+  words: WORDS.filter((w) => (cats as readonly string[]).includes(w.cat)),
+}));
 
 // The dataset licences require attribution next to the adapted motion.
 const SOURCES: Record<SignClip['source'], string> = {
@@ -21,7 +36,7 @@ export default function LearnPage() {
   const [data, setData] = useState<LearnData | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [selected, setSelected] = useState(WORDS[0]!);
+  const [selected, setSelected] = useState(SECTIONS[0]!.words[0]!);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,26 +89,33 @@ export default function LearnPage() {
           </div>
         )}
       </div>
-      <ul
-        aria-label="Daftar kata"
-        // Runs on behind the glass tab bar, and ends above it.
-        className="-mb-(--tabbar) grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pb-(--tabbar)"
-      >
-        {WORDS.map((item) => (
-          <li key={item.gloss}>
-            <button
-              type="button"
-              aria-pressed={item === selected}
-              onClick={() => setSelected(item)}
-              className={`press min-h-12 w-full rounded-[14px] px-1 text-base leading-tight font-semibold first-letter:uppercase ${
-                item === selected ? 'bg-tint text-white' : 'bg-card'
-              }`}
-            >
-              {item.word}
-            </button>
-          </li>
+      {/* Runs on behind the glass tab bar, and ends above it. `isolate` keeps the sticky titles under it. */}
+      <div className="isolate -mb-(--tabbar) min-h-0 flex-1 overflow-y-auto pb-(--tabbar)">
+        {SECTIONS.map(({ title, words }) => (
+          <section key={title} aria-label={title} className="pb-4">
+            <h3 className="sticky top-0 z-1 flex justify-between bg-bg px-1 py-1.5 text-[15px] font-semibold text-sub">
+              {title}
+              <span className="font-normal tabular-nums">{words.length}</span>
+            </h3>
+            <ul className="grid grid-cols-3 gap-2">
+              {words.map((item) => (
+                <li key={item.gloss}>
+                  <button
+                    type="button"
+                    aria-pressed={item === selected}
+                    onClick={() => setSelected(item)}
+                    className={`press min-h-12 w-full rounded-[14px] px-1 text-base leading-tight font-semibold first-letter:uppercase ${
+                      item === selected ? 'bg-tint text-white' : 'bg-card'
+                    }`}
+                  >
+                    {item.word}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }

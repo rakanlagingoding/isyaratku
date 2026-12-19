@@ -38,6 +38,14 @@ describe('api/translate', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('refuses requests sent by other websites', async () => {
+    const fetchImpl = vi.fn();
+    const request = post({ glosses: ['SAYA'] });
+    request.headers.set('sec-fetch-site', 'cross-site');
+    expect((await createTranslateHandler({ env, fetchImpl })(request)).status).toBe(403);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('only accepts POST', async () => {
     const handle = createTranslateHandler({ env, fetchImpl: vi.fn() });
     expect((await handle(new Request('http://app.test/api/translate'))).status).toBe(405);

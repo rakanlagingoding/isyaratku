@@ -139,7 +139,7 @@ export default function TranslatePage() {
           renderDetail={stageDetail}
           inactive={faceEnabled ? [] : ['ekspresi']}
         />
-        <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} />
+        <CaptionBar text={sentence} glosses={sentenceGlosses} spelling={wordBuffer} mode={mode} />
         {!sign.speechOk && <p className="text-sm text-warn">Suara tidak didukung browser ini.</p>}
 
         {/* One control row: fits 360 px with every target >= 48 px (DECISIONS #45). */}

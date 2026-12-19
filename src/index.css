@@ -105,7 +105,16 @@ nav a {
     border-radius: 15px;
     background: var(--color-fill);
   }
+  /* A label around a visually hidden radio input: arrow keys and screen readers work natively. */
   .segment {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
     min-height: 3rem;
     border-radius: 12px;
     font-size: 0.9375rem;
@@ -114,7 +123,7 @@ nav a {
       background-color 200ms ease-out,
       box-shadow 200ms ease-out;
   }
-  .segment[aria-checked='true'] {
+  .segment:has(:checked) {
     background: #ffffff;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.16);
   }
@@ -186,7 +195,8 @@ nav a {
   outline: 3px solid var(--color-tint);
   outline-offset: 2px;
 }
-.row:has(:focus-visible) {
+.row:has(:focus-visible),
+.segment:has(:focus-visible) {
   outline: 3px solid var(--color-tint);
   outline-offset: -3px;
 }

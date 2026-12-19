@@ -5,6 +5,8 @@ import type { VoiceGender } from '../types';
 
 /** An idle server instance is shut down; after this long without a reply, warm it up again first. */
 export const WARM_MS = 4 * 60_000;
+/** Measured 4.4 s for 12 words and 6.4 s for 20; longer waits feel broken, so the phone voice speaks. */
+export const SERVER_VOICE_TIMEOUT_MS = 10_000;
 
 let warmUntil = 0;
 let warming = false;
@@ -33,16 +35,22 @@ export async function synthServer(
   signal: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Blob> {
-  // Cold until proven warm, so one failure does not make every later sentence wait for a timeout.
-  warmUntil = 0;
-  const res = await fetchImpl('/api/speak', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ text, voice, speed }),
-    signal,
-  });
-  if (!res.ok) throw new Error(`speak HTTP ${res.status}`);
-  const wav = await res.blob();
-  warmUntil = Date.now() + WARM_MS;
-  return wav;
+  try {
+    const res = await fetchImpl('/api/speak', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, voice, speed }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`speak HTTP ${res.status}`);
+    const wav = await res.blob();
+    warmUntil = Date.now() + WARM_MS;
+    return wav;
+  } catch (err) {
+    // Cold after a failure or timeout, so later sentences do not wait too. A sentence replaced by a
+    // newer one is also aborted, but says nothing about the server.
+    const timedOut = (signal.reason as Error | undefined)?.name === 'TimeoutError';
+    if (!signal.aborted || timedOut) warmUntil = 0;
+    throw err;
+  }
 }

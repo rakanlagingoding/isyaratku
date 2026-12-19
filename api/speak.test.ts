@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSpeakHandler, validateSpeakInput } from './speak';
 
 const good = { text: 'Saya Tuli.', voice: 'laki-laki', speed: 1.05 };
-const post = (body: unknown) =>
-  new Request('http://x/api/speak', { method: 'POST', body: JSON.stringify(body) });
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  new Request('http://x/api/speak', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
 
 describe('/api/speak', () => {
   it('returns WAV and loads the model once', async () => {
@@ -40,6 +44,19 @@ describe('/api/speak', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain('Tuli');
     expect((await handle(post(good))).status).toBe(200);
     log.mockRestore();
+  });
+
+  it('refuses requests sent by other websites', async () => {
+    const load = vi.fn(async () => async () => new ArrayBuffer(8));
+    const handle = createSpeakHandler(load);
+    const crossSite = { 'sec-fetch-site': 'cross-site' };
+    expect((await handle(post(good, crossSite))).status).toBe(403);
+    expect((await handle(post(good, { 'content-type': 'text/plain' }))).status).toBe(403);
+    expect((await handle(new Request('http://x/api/speak', { headers: crossSite }))).status).toBe(
+      403,
+    );
+    expect(load).not.toHaveBeenCalled();
+    expect((await handle(post(good, { 'sec-fetch-site': 'same-origin' }))).status).toBe(200);
   });
 
   it('limits each IP', async () => {

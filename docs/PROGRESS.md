@@ -55,8 +55,9 @@ Diperbarui setiap kali satu tugas atau fase selesai. Agent: centang tugas, isi t
 
 - [x] Ekspresi wajah **aktif lagi** (2026-11-30, DECISIONS #47 mengganti #39): bawaan nyala, sakelar di Pengaturan
 - [x] Tampilan gaya iOS di semua halaman + avatar "Boneka lembut" dengan 3 ekspresi (2026-12-19, DECISIONS #63); dicek di emulasi 360 dan 390 px
-- [x] Suara HP lewat `api/speak.ts`, tanpa unduhan (2026-12-19, DECISIONS #62); diukur di Vercel
-- [ ] Uji #62 dan #63 di iPhone 13 (`docs/panduan/uji-hp.md` bagian 5)
+- [x] Suara HP lewat `api/speak.ts`, tanpa unduhan (2026-12-19, DECISIONS #62); diukur di Vercel; suara M1 keluar di iPhone 13 (uji pemilik 2026-12-19)
+- [x] Perbaikan bug suara M1, penolakan situs lain, header, catatan UI, dan daftar kata Belajar per kategori (2026-12-19, DECISIONS #64); dicek di Chrome 360 px, belum diuji di iPhone
+- [ ] Sisa uji iPhone 13: kamera 2 menit tanpa reload (#61), tampilan dan avatar (#63), offline (#62) (`docs/panduan/uji-hp.md` bagian 5)
 - [x] F13: `emotion.ts` (`toEmotion` + `FaceTracker` ringkasan kalimat) + 10 unit test blendshapes sintetis; FaceLandmarker di worker tangan tiap 3 frame (tanpa `face.ts` terpisah, DECISIONS #36); tahap Ekspresi menampilkan emosi live (2026-11-27). Belum diuji di HP: FPS ≥ 15 tangan + wajah, deteksi ≤ 0,5 dtk. Kalibrasi wajah netral → F11
 - [x] Emosi ke translator Mode A: R9 (alis naik → `?`) lewat `takeSentence(face)`; emosi kalimat → nada suara `speak` (2026-11-27)
 - [x] Emosi + isQuestion di prompt Mode B (2026-11-27; `buildGeminiRequest` di `src/lib/translator/llm.ts`)

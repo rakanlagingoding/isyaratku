@@ -6,7 +6,7 @@ describe('ModeToggle', () => {
   it('shows the current mode and switches', () => {
     const onChange = vi.fn();
     render(<ModeToggle mode="letters" signsReady onChange={onChange} />);
-    expect(screen.getByRole('radio', { name: 'Abjad' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Abjad' })).toBeChecked();
     fireEvent.click(screen.getByRole('radio', { name: 'Kata' }));
     expect(onChange).toHaveBeenCalledWith('signs');
   });
